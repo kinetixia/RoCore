@@ -1,0 +1,11 @@
+{
+  "name": "rocore",
+  "displayName": "RoCore",
+  "version": "0.1.0",
+  "description": "Find Roblox performance bottlenecks, compare frame timings and verify scoped optimizations.",
+  "author": { "name": "Kinetixia", "email": "kinetixia@proton.me" },
+  "repository": "https://github.com/kinetixia/RoCore",
+  "license": "MIT",
+  "keywords": ["roblox", "luau", "rojo", "optimization", "performance", "profiling"],
+  "mcpServers": { "rocore": { "command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/dist/server.js"] } }
+}

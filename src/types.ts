@@ -1,0 +1,42 @@
+export const VERSION = "0.1.0";
+export const severity = ["high", "medium", "low"] as const;
+export type Severity = typeof severity[number];
+export const domains = ["cpu", "memory", "network", "physics", "render", "storage", "ui"] as const;
+export type Domain = typeof domains[number];
+export type Side = "client" | "server" | "module" | "scene";
+export interface Finding {
+  file: string;
+  line: number;
+  rule: string;
+  side: Side;
+  context: string;
+  via?: string;
+}
+export interface Scene {
+  file: string;
+  instances: number;
+  parts: number;
+  unanchored: number;
+  shadows: number;
+  emitters: number;
+  particlesPerSecond: number;
+  lights: number;
+  scripts: number;
+}
+export interface Scan {
+  version: string;
+  scripts: number;
+  bytes: number;
+  skipped: number;
+  reused: number;
+  partial: boolean;
+  warnings: string[];
+  mapped: number;
+  scenes: Scene[];
+  findings: Finding[];
+}
+export interface Result {
+  text: string;
+  data: unknown;
+  hold?: boolean;
+}

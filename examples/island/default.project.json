@@ -1,0 +1,14 @@
+{
+  "name": "Beacon Island",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": { "$path": "src/shared" },
+      "Aim": { "$className": "RemoteEvent" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": { "Client": { "$path": "src/client" } }
+    },
+    "ServerScriptService": { "Server": { "$path": "src/server" } }
+  }
+}

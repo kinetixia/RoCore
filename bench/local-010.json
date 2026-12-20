@@ -1,0 +1,97 @@
+{
+  "version": "0.1.0",
+  "node": "v24.22.3",
+  "platform": "linux-x64",
+  "corpus": {
+    "files": 1000,
+    "bytes": 1032815,
+    "oneOff": 80,
+    "perFrame": 20
+  },
+  "timings": {
+    "uncached": {
+      "medianMs": 353.5,
+      "roundsMs": [
+        279.32,
+        303.59,
+        339.04,
+        353.5,
+        408.66,
+        420.22,
+        468.43
+      ]
+    },
+    "cached": {
+      "medianMs": 158.53,
+      "roundsMs": [
+        149.25,
+        150.95,
+        152.27,
+        158.53,
+        190.29,
+        196.44,
+        243.3
+      ]
+    }
+  },
+  "estimates": {
+    "method": "ceil(characters / 4), no tokenizer or billing data",
+    "noPlugin": {
+      "allFiles": 264954,
+      "keywordFiles": 28593,
+      "keywordLines": 1725
+    },
+    "plugin": {
+      "tools": 968,
+      "skill": 641,
+      "flaggedFiles": 5904,
+      "opus": {
+        "firstPage": 505,
+        "allPages": 1157,
+        "pages": 3,
+        "withCatalogSkillAndAllFlaggedFiles": 8670
+      },
+      "sonnet": {
+        "firstPage": 145,
+        "allPages": 718,
+        "pages": 5,
+        "withCatalogSkillAndAllFlaggedFiles": 8231
+      }
+    }
+  },
+  "radar": {
+    "before": {
+      "high": 4,
+      "medium": 5,
+      "low": 1
+    },
+    "after": {
+      "high": 2,
+      "medium": 4,
+      "low": 1
+    },
+    "delta": {
+      "name": "before",
+      "added": 0,
+      "absent": 3,
+      "carried": 7,
+      "rows": [
+        {
+          "file": "src/client/Radar.client.luau",
+          "rule": "remote",
+          "count": -1
+        },
+        {
+          "file": "src/shared/Radar.luau",
+          "rule": "world-walk",
+          "count": -1
+        },
+        {
+          "file": "src/client/Radar.client.luau",
+          "rule": "ui-text",
+          "count": -1
+        }
+      ]
+    }
+  }
+}

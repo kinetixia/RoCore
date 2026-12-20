@@ -1,0 +1,8 @@
+<roblox version="4">
+  <Item class="Part">
+    <Properties><bool name="Anchored">true</bool><bool name="CastShadow">true</bool></Properties>
+    <Item class="ParticleEmitter">
+      <Properties><bool name="Enabled">true</bool><float name="Rate">620</float></Properties>
+    </Item>
+  </Item>
+</roblox>

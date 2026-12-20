@@ -1,0 +1,74 @@
+import { scan } from "./scan/index.js";
+import { rule, rules } from "./rules.js";
+import { saveBaseline, compare, type Delta } from "./baseline.js";
+import { severity, domains, type Result } from "./types.js";
+import { type ProfileArgs, profile, profileText } from "./profile.js";
+import { saveReport } from "./util/workspace.js";
+import { render } from "./report.js";
+
+export interface Options extends ProfileArgs {
+  mode?: string; domain?: string; offset?: number; limit?: number; report?: boolean;
+  save?: string; baseline?: string; severity?: string;
+}
+export function explain(id?: string): Result {
+  if (!id) return { text: Object.entries(rules).map(([k,g]) => `${k} · ${g.domain} · ${g.title}`).join("\n"), data: rules };
+  const g = rule(id);
+  return { text: [g.title + " · " + g.severity + " · " + g.domain, g.why, g.change, g.verify, ...(g.kit ? ["Kit · " + g.kit] : [])].join("\n"), data: g };
+}
+
+export async function timing(root: string, opts: Options): Promise<Result> {
+  const result = await profile(root, opts);
+  const report = opts.report ? await saveReport(root, render(undefined, undefined, result)) : undefined;
+  return { text: profileText(result) + (report ? "\nSaved " + report : ""), data: { ...result, report } };
+}
+
+export async function review(root: string, opts: Options = {}, signal?: AbortSignal): Promise<Result> {
+  const mode = opts.mode ?? process.env.ROCORE_MODEL ?? "opus";
+  const { offset = 0, limit = mode === "sonnet" ? 4 : 9, domain } = opts;
+  const cutoff = severity.findIndex(p => p === (opts.severity ?? "high"));
+  if (cutoff < 0 || !["opus", "sonnet"].includes(mode) || (domain !== undefined && !domains.some(d=>d===domain))
+    || !Number.isInteger(offset) || offset < 0 || !Number.isInteger(limit) || limit < 1 || limit > 50) throw new Error("Invalid priority, domain, mode or page.");
+  if (opts.save !== undefined && opts.baseline !== undefined) throw new Error("Use one baseline action at a time.");
+  const hasCapture = opts.file !== undefined || opts.capture !== undefined;
+  if (!hasCapture && (opts.compare !== undefined || opts.after !== undefined || opts.target !== undefined || opts.maxRegression !== undefined)) throw new Error("A timing file or capture is required.");
+  const measured = hasCapture ? await profile(root, opts) : undefined;
+  const { review: scanResult } = await scan(root, signal);
+  const { scripts, scenes, findings, warnings, partial } = scanResult;
+  const counts = Object.fromEntries(severity.map(k => [k, findings.filter(f => rule(f.rule).severity === k).length]));
+  let delta: Delta | undefined;
+  signal?.throwIfAborted();
+  if (opts.baseline !== undefined) delta = await compare(root, opts.baseline, scanResult);
+  const blocks = (id: string) => severity.indexOf(rule(id).severity) <= cutoff;
+  const blocking = delta ? delta.rows.reduce((n, d) => n + (d.count > 0 && blocks(d.rule) ? d.count : 0),0) : findings.filter(f => blocks(f.rule)).length;
+  const over = measured && !(measured.b ?? measured.a).within;
+  const hold = !!(partial || blocking || over || measured?.regression?.exceeded || measured?.warning);
+  const lines = [
+    `RoCore · ${scripts} scripts / ${scenes.length} scenes · ${counts.high} high, ${counts.medium} medium, ${counts.low} low`,
+    `Gate ${hold ? "HOLD" : "CLEAR"} · ${blocking} ${delta ? "new " : ""}findings at ${severity[cutoff]} or above${partial?" · INCOMPLETE":""}${over ? " · p95 above target" : ""}${measured?.warning ? " · incompatible captures" : ""}${measured?.regression?.exceeded ? " · p95 regression" : ""}`,
+    ...warnings.slice(0, 3).map(s=>"- " + s),
+  ];
+  if (delta) {
+    lines.push(`Vs ${delta.name} · ${delta.added} new, ${delta.carried} retained, ${delta.absent ?? "unknown"} no longer flagged.`);
+    for (const d of delta.rows.filter(d=>d.count>0).slice(0,3)) lines.push(`+${d.count} ${d.rule} · ${d.file}`);
+  }
+  if (opts.save !== undefined) {
+    await saveBaseline(root, opts.save, scanResult);
+    lines.push("Saved baseline " + opts.save);
+  }
+  const visible = domain ? findings.filter(f => rule(f.rule).domain === domain) : findings;
+  const selected = visible.slice(offset, offset+limit);
+  for (const f of selected) {
+    const g = rule(f.rule);
+    lines.push(`- ${g.severity} ${f.rule} · ${f.file}:${f.line} · ${f.context}${f.via ? " via " + f.via : ""}`);
+    if (mode === "opus") lines.push("  " + g.change);
+  }
+  if (offset+limit < visible.length) lines.push("Next offset " + (offset+limit) + " of " + visible.length);
+  if (scenes.length) lines.push(`XML · ${scenes.reduce((n,s)=>n+s.parts,0)} parts. Embedded scripts excluded.`);
+  lines.push("Static hints require verification. Use explain for fixes. No game code executed.");
+  if (measured) lines.push(profileText(measured));
+  signal?.throwIfAborted();
+  const report = opts.report ? await saveReport(root, render(scanResult, delta, measured)) : undefined;
+  if (report) lines.push("Saved " + report);
+  const gate = { decision: hold ? "HOLD" : "CLEAR", threshold: severity[cutoff], blocking, timingOver: over ?? null, regressionOver: measured?.regression?.exceeded ?? null };
+  return { text: lines.join("\n"), data: { ...scanResult, counts, gate, delta, profile: measured, report, saved: opts.save }, hold };
+}

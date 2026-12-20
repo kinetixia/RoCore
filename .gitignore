@@ -1,0 +1,6 @@
+node_modules/
+.rocore/
+*.log
+.env
+.env.*
+.DS_Store

@@ -1,0 +1,21 @@
+{
+  "name": "roblox-rocore",
+  "version": "0.1.0",
+  "description": "Roblox performance reviews, frame timing and optimization tools for Claude Code.",
+  "private": true,
+  "license": "MIT",
+  "author": "Kinetixia <kinetixia@proton.me>",
+  "type": "module",
+  "bin": { "rocore": "dist/cli.js" },
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test",
+    "test:luau": "node scripts/luau.mjs test",
+    "bench:luau": "node scripts/luau.mjs bench",
+    "demo": "node scripts/demo.mjs",
+    "bench": "npm run build && node scripts/bench.mjs"
+  },
+  "devDependencies": { "@types/node": "^22.20.8", "typescript": "^7.0.2" }
+}
