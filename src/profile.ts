@@ -35,7 +35,8 @@ data.afterMb = memory()
 return game:GetService("HttpService"):JSONEncode(data)`;
 }
 
-export interface Capture {
+import { channels, validateMeasurements, measured, compatible, changes, type Measurements } from "./measurements.js";
+export interface Capture extends Measurements {
   v: 1;
   side: "client" | "server";
   ms: number[];
@@ -48,8 +49,8 @@ export interface Capture {
 export function parseCapture(raw: unknown): Capture {
   const valid = (n: unknown, min: number, max: number) => typeof n === "number" && Number.isFinite(n) && n >= min && n <= max;
   const c = raw as Capture;
-  if (!c || c.v !== 1 || typeof c !== "object" || Object.keys(c).some(k => !["v","side","ms","width","height","beforeMb","afterMb"].includes(k))
-    || !["client", "server"].includes(c.side)
+  if (!c || c.v !== 1 || typeof c !== "object" || Object.keys(c).some(k => !["v","side","ms","width","height","beforeMb","afterMb","conditions","spans",...channels].includes(k))
+    || !validateMeasurements(c) || !["client", "server"].includes(c.side)
     || (c.side === "client" && (![c.width, c.height].every(n => Number.isInteger(n) && valid(n, 1, 32768))))
     || (c.side === "server" && (c.width !== undefined || c.height !== undefined))
     || ![c.beforeMb, c.afterMb].every(n => n === undefined || valid(n, 0, 10000000))
@@ -78,6 +79,7 @@ export function summarize(c: Capture, target: number) {
   const step = Math.ceil(n / 180);
   for (let i = 0; i < n; i += step) trace.push(round(Math.max(...c.ms.slice(i, i + step))));
   return {
+    ...measured(c, duration),
     side: c.side, width: c.width, height: c.height, target, budget: round(budget), count: n, seconds: round(duration / 1000),
     rate: round(1000 * n / duration), p50: round(percentile(.50)), p95: round(percentile(.95)), p99: round(percentile(.99)),
     worst: round(sorted[n-1]!), over, overPct: round(100 * over / n), hitches, longest, start: longest ? worstStart + 1 : null,
@@ -90,6 +92,7 @@ export interface Profile {
   b?: Stats;
   delta?: { p95: number; overPoints: number; rate: number };
   warning?: string;
+  comparisons?: string[];
   regression?: { limitPct: number; changePct: number; exceeded: boolean };
 }
 export interface ProfileArgs { file?: string; compare?: string; capture?: unknown; after?: unknown; target?: number; maxRegression?: number }
@@ -106,11 +109,12 @@ export async function profile(root: string, args: ProfileArgs): Promise<Profile>
   if (a.side !== b.side || a.width !== b.width || a.height !== b.height) {
     return { a, b, warning: "Different side or viewport. Repeat with matching settings before comparing." };
   }
+  if (!compatible(a,b)) return {a,b,warning:"Incompatible conditions or duration. Repeat both runs with the same setup."};
   const regression = maxRegression === undefined ? undefined : {
     limitPct: maxRegression, changePct: round(100 * (b.p95 / a.p95 - 1)),
     exceeded: Math.round(b.p95 * 100) * 100 > Math.round(a.p95 * 100) * (100 + maxRegression),
   };
-  return { a, b, regression, delta: { p95: round(b.p95 - a.p95), overPoints: round(b.overPct - a.overPct), rate: round(b.rate - a.rate) } };
+  return { a, b, regression, comparisons: changes(a,b), delta: { p95: round(b.p95 - a.p95), overPoints: round(b.overPct - a.overPct), rate: round(b.rate - a.rate) } };
 }
 export function profileText(p: Profile) {
   const lines: string[] = [];
@@ -118,8 +122,10 @@ export function profileText(p: Profile) {
     lines.push(`${i ? "B" : "A"} · ${s.side} ${s.width ? s.width + "×" + s.height : ""} · ${s.count} intervals / ${s.seconds}s · ${s.rate} ${s.side === "client" ? "FPS" : "Hz"}`,
       `p50 / p95 / p99 / worst · ${s.p50} / ${s.p95} / ${s.p99} / ${s.worst} ms. ${s.within ? "Within" : "Above"} ${s.budget} ms p95 budget (+5% tolerance).`,
       `${s.overPct}% over · ${s.hitches} at least 50 ms · worst streak ${s.longest}${s.start ? " from #" + s.start : ""} · memory change ${s.memoryDelta === null ? "unknown" : s.memoryDelta + " MB"}`);
+    lines.push(...s.details.slice(0,5));
     if (s.count < 100) lines.push("Short sample. Collect more intervals before interpreting p99.");
   }
+  lines.push(...(p.comparisons ?? []).slice(0,8));
   if (p.warning) lines.push(p.warning);
   if (p.delta) lines.push(`B − A · p95 ${p.delta.p95} ms · over budget ${p.delta.overPoints} pp · rate ${p.delta.rate}/s`);
   if (p.regression) lines.push(`P95 change ${p.regression.changePct}% · ${p.regression.exceeded ? "above" : "within"} ${p.regression.limitPct}% regression allowance.`);

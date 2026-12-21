@@ -1,5 +1,6 @@
 import { importData, saveReport } from "./util/workspace.js";
 import { parseCapture, summarize, type Stats } from "./profile.js";
+import { compatible, changes } from "./measurements.js";
 import { render } from "./report.js";
 
 interface Limits {
@@ -51,8 +52,8 @@ function median(values:number[]) {
   return values.length%2 ? sorted[mid]! : (sorted[mid-1]! + sorted[mid]!)/2;
 }
 function summary(s:Stats) {
-  const {p95,p99,rate,worst,overPct,longest,hitches,count,memoryDelta,seconds}=s;
-  return {p95,p99,rate,worst,overPct,longest,hitches,count,memoryDelta,seconds};
+  const {trace: _trace, ...summary}=s;
+  return summary;
 }
 function assess(a:Stats,b:Stats,limits:Limits) {
   const issues:string[]=[];
@@ -68,7 +69,7 @@ function assess(a:Stats,b:Stats,limits:Limits) {
     else if (b.memoryDelta>limits.maxMemoryGrowthMb) issues.push("memory growth");
   }
   const changePct=100*(b.p95/a.p95-1);
-  return {before:summary(a),after:summary(b),issues,changePct:round(changePct)};
+  return {before:summary(a),after:summary(b),comparisons:changes(a,b),issues,changePct:round(changePct)};
 }
 
 export async function analyzePlan(root:string,plan:Plan,signal?:AbortSignal) {
@@ -82,13 +83,14 @@ export async function analyzePlan(root:string,plan:Plan,signal?:AbortSignal) {
     for (const value of [a,b]) {
       if (reference.side!==value.side || reference.width!==value.width || reference.height!==value.height)
         throw new Error("Incompatible lab recordings. Use the same side and viewport for every run.");
+      if (!compatible(reference,value) || !compatible(a,b)) throw new Error("Incompatible lab conditions or duration.");
     }
     rows.push(assess(a,b,plan.limits));
   }
   if (!reference) throw new Error("Empty lab plan.");
   const group=(key:"before"|"after")=>{
     const values=rows.map(r=>r[key].p95);
-    return {p95:round(median(values)),min:Math.min(...values),max:Math.max(...values),
+    return {p50:round(median(rows.map(r=>r[key].p50))),worst:Math.max(...rows.map(r=>r[key].worst)),p95:round(median(values)),min:Math.min(...values),max:Math.max(...values),
       p99:round(median(rows.map(r=>r[key].p99))),rate:round(median(rows.map(r=>r[key].rate))),
       hitches:rows.reduce((n,r)=>n+r[key].hitches,0)};
   };
@@ -110,7 +112,9 @@ export async function lab(root:string,file:string,report=false,signal?:AbortSign
     `Lab ${data.decision} · ${data.side} · ${data.rows.length} pairs · ${data.failed} outside limits · ${data.target} Hz`,
     `Median p95 ${data.before.p95} → ${data.after.p95} ms · median paired change ${data.medianChange}%`,
     `${data.faster} faster / ${data.slower} slower / ${data.rows.length-data.faster-data.slower} tied. Match route, device and settings.`,
+    `Median p50 ${data.before.p50} → ${data.after.p50} ms · median p99 ${data.before.p99} → ${data.after.p99} ms · worst ${data.before.worst} → ${data.after.worst} ms`,
     ...failed,
+    ...[...new Set(data.rows.flatMap(row=>row.comparisons))].slice(0,8),
   ];
   signal?.throwIfAborted();
   const saved=report?await saveReport(root,render(undefined,undefined,undefined,data)):undefined;

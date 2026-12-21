@@ -1,17 +1,17 @@
 {
   "format": 1,
   "name": "rocore",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "files": [
     {
       "path": ".claude-plugin/marketplace.json",
       "bytes": 312,
-      "sha256": "1566101a6822320de1692d7ab5937d54e03f571a632a8a57134e0ca745403515"
+      "sha256": "0ab69bebb2c5cd4f8c2bbf59e6216053c29f590c079a6da54c242ba4b05444f2"
     },
     {
       "path": ".claude-plugin/plugin.json",
       "bytes": 517,
-      "sha256": "2ab195adbbc4ac59aa698d6944e49e9178e695fa11dce66a88ffecfbbb9e4a14"
+      "sha256": "1e5170f24a716b90186553d45d4bfa035cb514e807978fc6ba246eb5b8c794f0"
     },
     {
       "path": "LICENSE",
@@ -30,8 +30,8 @@
     },
     {
       "path": "dist/decision.js",
-      "bytes": 10034,
-      "sha256": "2c588a1abc12e26c729f1f2a6e69ede893b4995ccbd27e432fa10e835740a5e8"
+      "bytes": 10258,
+      "sha256": "3a0f4b515d2260e9d245442cdfd182fc3e02bc85b09d3e7cf8ff5b29f5f0ae37"
     },
     {
       "path": "dist/guard.js",
@@ -50,23 +50,28 @@
     },
     {
       "path": "dist/lab.js",
-      "bytes": 6081,
-      "sha256": "900bcaa8b89f265f1d72353cf6ed413730d90c5674096e0ff8f42cd143c27682"
+      "bytes": 6542,
+      "sha256": "f554ec872e31730520b77df48c2f8849e140091ab4b5b62730d4453bfe376c31"
+    },
+    {
+      "path": "dist/measurements.js",
+      "bytes": 3769,
+      "sha256": "320885c169f02161abb3886e7e51141b8189308f5fc4ee9b17f660ad5c18c847"
     },
     {
       "path": "dist/ops.js",
-      "bytes": 5726,
-      "sha256": "87b2ad7ac221e4ad26773665cf990b9db54af4e5e5ff1b3a6433f0fdb5af400c"
+      "bytes": 5868,
+      "sha256": "2b44f632d94bc06baa8c745abf8cd3800977fe4a20d33132936cfcc1c2cb02cd"
     },
     {
       "path": "dist/profile.js",
-      "bytes": 7165,
-      "sha256": "725a0d8892241989695be481312fb635eacf24a7acc5aeae6a675261fa9e2288"
+      "bytes": 7633,
+      "sha256": "f2aa2553345d9bd51d526747161dc1d29b249a6785fcd17d50dca3ebb4cf50f5"
     },
     {
       "path": "dist/report.js",
-      "bytes": 13677,
-      "sha256": "b53337da5903efe09c25de50687ab8c58c765f2590cb73014c0a062fa34ffead"
+      "bytes": 14097,
+      "sha256": "8b2c03be0a07ef129665885074050ba55acd8503efaad27c03426542b8a560d9"
     },
     {
       "path": "dist/rules.js",
@@ -75,13 +80,18 @@
     },
     {
       "path": "dist/scan/analyze.js",
-      "bytes": 16509,
-      "sha256": "fa1ab1ea01db6d1361eec983cd0c41b3ceffd719ab3020d23b53b33bf8fe7390"
+      "bytes": 21127,
+      "sha256": "b91ac8af7b2510459bb6c4ff73a7d1015265f8ba9fec773e68df7fef666d8880"
+    },
+    {
+      "path": "dist/scan/callbacks.js",
+      "bytes": 8244,
+      "sha256": "82b993cfefce233ef591b9937b64da3aede39ec922c94f607dfef4bbc6683705"
     },
     {
       "path": "dist/scan/index.js",
-      "bytes": 11867,
-      "sha256": "e5784009c3849e29d7ed184ae616cfc6092621f6a0d0ccb1eaaf7659847d76bd"
+      "bytes": 11982,
+      "sha256": "d93581d0ecd47d548c0fc73cbed73d0527db7b5cebe3d89a1005c9bfd92029df"
     },
     {
       "path": "dist/scan/lexer.js",
@@ -90,8 +100,8 @@
     },
     {
       "path": "dist/scan/patterns.js",
-      "bytes": 5759,
-      "sha256": "c4c88ce11be9743edc685021540258dcd512cb460e928ca117947627ee15c871"
+      "bytes": 5054,
+      "sha256": "ac77a3776db0d0cc7172ed3a9d95fbb68bee768e75f770393f6e6a3a9e111896"
     },
     {
       "path": "dist/scan/rojo.js",
@@ -116,7 +126,7 @@
     {
       "path": "dist/types.js",
       "bytes": 174,
-      "sha256": "e4f9bad36a6dea936bbb09508f5afe36417847486c64d1c87365398eac01df1e"
+      "sha256": "26acdac415ce9239fb3958693a415415f753a2631fcb7c6f46a33f9acfd30181"
     },
     {
       "path": "dist/updates/manager.js",
@@ -190,8 +200,8 @@
     },
     {
       "path": "package.json",
-      "bytes": 809,
-      "sha256": "d142b8297f636de20f4c704eebcf5e4fc5e99683e3238895745be9b7fe147615"
+      "bytes": 866,
+      "sha256": "c4f274b86d061ac9867825ec3e669aea610cab87276f3ca23c1deab3b00911b3"
     },
     {
       "path": "skills/baseline/SKILL.md",

@@ -65,6 +65,7 @@ export async function review(root: string, opts: Options = {}, signal?: AbortSig
   for (const f of selected) {
     const g = rule(f.rule);
     lines.push(`- ${g.severity} ${f.rule} · ${f.file}:${f.line} · ${f.context}${f.via ? " via " + f.via : ""}`);
+    if (f.callers?.length) lines.push("  Also via " + f.callers.slice(0,3).map(c=>c.trigger + " · " + c.via).join(", "));
     if (mode === "opus" && !explained.has(f.rule) && (!decision.signals?.includes(f.rule) || offset > 0)) lines.push("  " + g.change);
     explained.add(f.rule);
   }

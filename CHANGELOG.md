@@ -1,5 +1,11 @@
 # Changes
 
+## 0.4.0
+
+- Track paths through conditional waits, exits and continue. Trace local callback tables, stable signal keys and additional callers of shared functions.
+- Support optional profiler spans, matched conditions, CPU, GPU, network and queue latency in imported samples. Show missing measurements and competing changes.
+- Add a 24-case shared Luau corpus, an optional Studio test pair and an offline build and manifest comparison.
+
 ## 0.3.0
 
 - Choose an investigation using callback identity, caller side, co-occurring work, baseline increases and captures. Surface a check and alternatives in CLI JSON, with a compact recommendation in MCP, Guard and the local report.

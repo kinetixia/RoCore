@@ -81,7 +81,7 @@ function advice(group: Group, main: Finding, hitch: boolean): Advice {
 
 export function decide(scan: Scan, profile?: Profile, delta?: Delta, candidates = scan.findings): Decision {
   if (scan.partial) return { action:"repair-scan",reason:"The scan has coverage gaps.",next:"Resolve input or scope warnings before choosing an edit.",verify:"Repeat the scan and check included files." };
-  if (profile?.warning) return { action:"repeat-capture",reason:"The two captures have different sides or viewports.",next:"Repeat both captures with matching settings.",verify:"Match the device, route, side and viewport." };
+  if (profile?.warning) return { action:"repeat-capture",reason:profile.warning,next:"Repeat both captures with matching settings.",verify:"Match the device, route, side and viewport." };
   const sample = profile?.b ?? profile?.a;
   const regressed = !!profile?.regression?.exceeded;
   const hitches = !!sample?.hitches;
@@ -89,13 +89,17 @@ export function decide(scan: Scan, profile?: Profile, delta?: Delta, candidates 
   const added = new Set(delta?.rows.filter(r=>r.count>0).map(r=>JSON.stringify([r.file,r.rule])));
   const groups = new Map<number,Group>();
   let standalone = 0;
-  for (const f of candidates) {
+  function addSite(f: Finding) {
     const key = f.entry ?? --standalone;
     const g = groups.get(key) ?? {sites:[],signals:new Set<string>(),changed:false};
     g.sites.push(f);
     g.signals.add(f.rule);
     if (added.has(JSON.stringify([f.file,f.rule]))) g.changed = true;
     groups.set(key,g);
+  }
+  for (const f of candidates) {
+    addSite(f);
+    for (const c of f.callers ?? []) addSite({...f,via:c.via,entry:c.entry,context:c.trigger,originSide:c.side});
   }
   const ranked = [...groups.values()].map(g=>{
     // A hard scheduler or persistence risk remains visible even when the
@@ -119,7 +123,7 @@ export function decide(scan: Scan, profile?: Profile, delta?: Delta, candidates 
     verify:"Align profiler spans with the spike. Check render, physics and script costs separately.",
   };
   if (!best && scan.frequencyNotes?.length) return {
-    action:"profile",at:scan.frequencyNotes[0]!.split(" · ")[0],reason:"A loop has a dynamic wait and its rate is unknown.",
+    action:"profile",at:scan.frequencyNotes[0]!.split(" · ")[0],reason:scan.frequencyNotes[0]!.includes("UNKNOWN") ? scan.frequencyNotes[0]! : "A loop has a dynamic wait and its rate is unknown.",
     next:"Count iterations and record actual intervals at runtime.",verify:"Repeat with representative load and report calls per second.",
   };
   if (!best || (sample && !pressure && !best.hard && !best.g.changed) || (delta && !best.g.changed && !pressure && !best.hard)) return {

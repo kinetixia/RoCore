@@ -104,3 +104,12 @@ test("Opus and Sonnet make the same choice with different detail budgets",async 
   assert.match(a.data.decision.next,/stable item IDs/);
   assert.ok(a.text.length>b.text.length);
 });
+test("shared work follows both sides when both register a frame callback",async t=>{
+  const root=await makeRoot(t);
+  await put(root,"src/shared/Radar.luau","local Radar = {} function Radar.scan() "+walk+" end return Radar");
+  const source="local R = require(game.ReplicatedStorage.Shared.Radar)\n"+beat("R.scan()");
+  await put(root,"src/client/a.client.luau",source);
+  await put(root,"src/server/z.server.luau",source);
+  assert.match((await decision(root,{capture:sample(28)})).caller,/a\.client/);
+  assert.match((await decision(root,{capture:sample(28,"server")})).caller,/z\.server/);
+});

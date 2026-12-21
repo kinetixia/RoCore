@@ -18,6 +18,8 @@ print(capture())
 
 The code checks Studio play mode and side. It waits once to warm up, then takes at least 30 intervals. It stops after about five seconds or 360 intervals, whichever comes first after that minimum. The client records PreRender intervals and viewport dimensions. The server records Heartbeat intervals. The client checks viewport and camera again at the end. Memory readings from Stats are optional. The snippet uses HttpService for local JSON encoding. It creates no permanent listeners or instances.
 
+For optional measurements and comparability checks, see [attaching profiler evidence](validation.md#attach-measurements-to-a-capture).
+
 ## Interpret the numbers
 
 - The mean rate is 1,000 times the interval count divided by total milliseconds. The client rate approximates frame cadence. The server rate is a simulation signal frequency.

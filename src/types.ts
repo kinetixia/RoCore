@@ -1,4 +1,4 @@
-export const VERSION = "0.3.0";
+export const VERSION = "0.4.0";
 export const severity = ["high", "medium", "low"] as const;
 export type Severity = typeof severity[number];
 export const domains = ["cpu", "memory", "network", "physics", "render", "storage", "ui"] as const;
@@ -11,6 +11,7 @@ export interface Finding {
   side: Side;
   context: string;
   via?: string;
+  callers?: { via: string; trigger: string; side: Side; entry: number }[];
   /** Scan-local callback identity, even when two callbacks share a source line. */
   entry?: number;
   originSide?: Side;

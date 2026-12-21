@@ -230,7 +230,10 @@ export async function scan(root, signal, only, embedded = false) {
             instances.set(name, instances.has(name) ? null : s);
         }
     }
-    review.findings.push(...auditScripts(sources, instances));
+    const notes = review.frequencyNotes ?? [];
+    review.findings.push(...auditScripts(sources, instances, notes));
+    if (notes.length)
+        review.frequencyNotes = notes;
     if (review.findings.length > 30000)
         throw new Error("Too many findings. Narrow the project with .rocoreignore.");
     review.findings.sort(rank);

@@ -1,5 +1,28 @@
 # Local benchmarks
 
+## 0.4.0 loop paths and callbacks
+
+[Raw samples and inputs](bench/local-040.json) · [Shared test cases](test/luau-corpus.json) · [Studio validation procedure](docs/validation.md)
+
+Local Linux x64, Node 24.22.3. Nine alternating pairs scanned 1,000 scripts with 20 frame-driven and 80 one-off traversals. Both versions found the expected 20. Both also matched 60 synthetic cases with zero hits on their paired controls. The new 24-case corpus covers table callbacks, key mutation, aliases and unknowns. Separate loop tests check both `repeat` and `while`. In the new conditional-wait example, 0.3.0 reported neither rule and 0.4.0 reports both `busy-loop` and `world-walk`. These fixtures measure specific patterns only.
+
+| Median scan time | 0.3.0 | 0.4.0 |
+|---|---:|---:|
+| Empty cache | 234.05 ms | 248.34 ms |
+| Reused analysis | 122.02 ms | 123.02 ms |
+
+The new scan took longer in this run. Reproduce with `node scripts/bench.mjs /path/to/built-0.3.0`. Elapsed times include local file access.
+
+| Estimated text input | Opus format | Sonnet format |
+|---|---:|---:|
+| Without plugin, all files | 264,954 | 264,954 |
+| Without plugin, keyword-matched files | 28,593 | 28,593 |
+| Without plugin, matched lines and paths only | 1,725 | 1,725 |
+| RoCore, first page only | 342 | 204 |
+| RoCore, all pages, adaptive catalog, refresh, skill and flagged files | 8,982 | 9,008 |
+
+The last row is unchanged from 0.3.0. Matched lines alone cost less and omit surrounding code. Estimates use character count divided by four. No paid model calls, gameplay FPS, Studio replication results or device measurements are represented here. The optional profiler fields in tests are artificial inputs.
+
 ## 0.3.0 adaptive review
 
 [Raw review data](bench/local-030.json) · [Queue replay](bench/budget-030.json)

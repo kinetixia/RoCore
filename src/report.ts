@@ -16,6 +16,7 @@ function frame(s: Stats, tag: string) {
 <div class="numbers">${stat(s.side==="client"?"Mean FPS":"Mean Hz",s.rate,s.seconds+" seconds")}${stat("P95",s.p95+" ms",s.within?"Within tolerance":"Over budget")}${stat("Over budget",s.overPct+"%",s.longest+" consecutive")}${stat("Hitches",s.hitches,"≥ 50 ms")}</div>
 <svg class="trace" role="img" aria-label="Peak frame time in milliseconds by sample group" viewBox="0 0 1000 200" preserveAspectRatio="none">${bars}<path d="M0 ${200-s.budget*scale} H1000" stroke="#fff" stroke-dasharray="6 6" stroke-width="2"/></svg>
 <p>Peaks per ${s.step} sample(s). The dotted line marks ${s.budget} ms. Coral exceeds it by more than 5%.</p>
+${s.details.map(row=>`<p>${esc(row)}</p>`).join("")}
 <p>Median ${s.p50} ms · P99 ${s.p99} ms · Worst ${s.worst} ms · Memory change ${s.memoryDelta === null ? "unknown" : s.memoryDelta + " MB"}${s.count < 100 ? " · Short sample for P99" : ""}</p></article>`;
 }
 
@@ -23,6 +24,7 @@ function timing(profile: Profile) {
   const { a, b, delta, warning, regression } = profile;
   const signed = (n: number) => (n > 0 ? "+" : "") + n;
   return `<section><h2>Timing <span>${a.target} Hz target</span></h2>
+${(profile.comparisons ?? []).map(row=>`<p>${esc(row)}</p>`).join("")}
 ${warning ? `<aside>${esc(warning)}</aside>` : ""}
 ${delta ? `<aside>B − A &nbsp; / &nbsp; P95 ${signed(delta.p95)} ms &nbsp; / &nbsp; Above budget ${signed(delta.overPoints)} pp &nbsp; / &nbsp; Rate ${signed(delta.rate)}/s</aside>` : ""}
 ${regression ? `<aside>P95 change ${signed(regression.changePct)}% · ${regression.exceeded ? "Above" : "Within"} ${regression.limitPct}% regression allowance.</aside>` : ""}
@@ -34,6 +36,7 @@ function item(f: Finding) {
   return `<details data-domain="${g.domain}" data-priority="${g.severity}">
 <summary><b class="${g.severity}">${g.severity}</b><div>${esc(g.title)}<code>${esc(f.file)} · L${f.line} · ${f.side}</code></div><span>${g.domain} +</span></summary>
 <div class="body"><small>${esc(f.context)}${f.via ? " · from " + esc(f.via) : ""}</small>
+${(f.callers ?? []).map(c=>`<p>Also via ${esc(c.trigger)} · ${esc(c.via)} · ${c.side}</p>`).join("")}
 <p>${esc(g.why)}</p><h4>Proposed change</h4><p>${esc(g.change)}</p><h4>How to check</h4><p>${esc(g.verify)}</p>
 <code>rocore explain ${f.rule}${g.kit ? " &nbsp; / &nbsp; rocore kit " + g.kit : ""}</code></div></details>`;
 }
@@ -51,7 +54,7 @@ function callers(list: Finding[]) {
   const top = [...groups].filter(([,g])=>g.count>1).sort(([,a],[,b])=>b.high-a.high || b.count-a.count).slice(0,5);
   if (!top.length) return "";
   return `<h2>Repeated work <span>Grouped by entry point</span></h2>
-<p>Inspect these callbacks first. Shared work is assigned to the first path found. Counts refer to flagged sites. Use a profiler to measure time spent.</p>
+<p>Inspect these callbacks first. Counts use the first entry. Expand a site for up to seven more callers. Counts refer to flagged sites. Use a profiler to measure time spent.</p>
 ${top.map(([name,g])=>`<article><h3>${esc(name)} <span>${g.count} sites · ${g.high} high</span></h3><code>${[...g.rules].map(esc).join(" · ")}</code></article>`).join("")}`;
 }
 function findings(scan: Scan, delta?: Delta) {
@@ -100,6 +103,8 @@ function runTable(l: Lab) {
     ${bar(r.before.p95,"#8fbaff")}<g transform="translate(0 14)">${bar(r.after.p95,r.issues.length?"#ff9475":"#6ce9bb")}</g>
     <line x1="${100000/l.target/max}" x2="${100000/l.target/max}" y1="0" y2="24" stroke="white" stroke-width=".25"/>
   </svg>
+  ${r.comparisons.map(row=>`<p>${esc(row)}</p>`).join("")}
+  <p>P50 ${r.before.p50} → ${r.after.p50} ms · worst ${r.before.worst} → ${r.after.worst} ms</p>
   <p>P95 ${r.before.p95} → ${r.after.p95} ms · P99 ${r.before.p99} → ${r.after.p99} ms · ${r.before.count} → ${r.after.count} samples</p>
   <small>After · ${r.after.overPct}% over · ${r.after.hitches} hitches · longest streak ${r.after.longest} · memory ${r.after.memoryDelta===null?"unavailable":r.after.memoryDelta+" MB"}</small>
   ${r.issues.length ? `<aside>${r.issues.map(esc).join(" · ")}</aside>` : ""}</article>`);

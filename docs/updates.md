@@ -41,3 +41,9 @@ The client only reads the official `https://raw.githubusercontent.com/kinetixia/
 Managed copies live below `~/.rocore-updates/`, separated by the original installation path. The client stages and verifies a complete version before switching. Interrupted checks, mismatched downloads and unusable cached copies leave a verified fallback or the original installation available. An interrupted writer may leave a temporary lock for up to ten minutes. Game files and the original installation are preserved. No package installation, Git command or install script is required.
 
 Upgrades across rule versions require fresh scan baselines and guard checkpoints. Keep the older checkout for historical comparisons. Locally generated reports remain readable.
+
+## Pin and verify a local build
+
+Choose a trusted full commit ID and use `git checkout --detach <commit>` in a clean clone. Keep the checkout outside the game directory. Leave automatic updates disabled and launch Claude Code with `--plugin-dir` pointing at this checkout. For offline use set `ROCORE_OFFLINE=1`. To roll back, relaunch from the previous pinned checkout.
+
+For maintainers with the locked development dependencies installed, run `npm run verify:release` **before** any build. It compiles into a fresh temporary directory, compares the full file list and every byte with `dist/`, then checks the manifest, plugin, marketplace and runtime versions. Follow with `npm run typecheck` and `npm test`. These checks are local. File hashes detect drift relative to the selected manifest. They cannot establish who published the manifest.

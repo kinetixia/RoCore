@@ -1,21 +1,5 @@
 import { parseLuauNumber } from "./lexer.js";
 export const signal = /^(Heartbeat|RenderStepped|PreRender|PreSimulation|PostSimulation|Stepped|PreAnimation|FixedHeartbeat)$/;
-/** Only fold literal property reads. Do not tokenize arbitrary string data as code. */
-export function properties(input) {
-    const tokens = [];
-    for (let i = 0; i < input.length; i++) {
-        const t = input[i], key = input[i + 1], prev = input[i - 1];
-        if (t.type === "op" && t.value === "[" && (prev?.type === "name" || prev?.value === ")") &&
-            key?.type === "string" && (signal.test(key.value) || key.value === "GetDescendants") &&
-            input[i + 2]?.type === "op" && input[i + 2].value === "]") {
-            tokens.push({ ...t, value: "." }, { ...key, type: "name" });
-            i += 2;
-        }
-        else
-            tokens.push(t);
-    }
-    return tokens;
-}
 const assign = new Set(["=", "+=", "-=", "*=", "/=", "^=", "//=", "..=", "%="]);
 /** Conservatively discard a name with multiple writes or a shadow anywhere
  * in this script. Only retain a declaration while its block is in scope. */

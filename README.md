@@ -4,11 +4,17 @@
 
 [Po polsku](docs/START-PL.md) · [Benchmarks](BENCHMARKS.md) · [Luau kit](docs/kit.md) · [Timing guide](docs/timing.md) · [Updates](docs/updates.md) · [Privacy](PRIVACY.md)
 
+## Loop paths and measured work in 0.4.0
+
+Start with `/rocore:scan`. RoCore checks which paths in a loop can reach the next iteration without waiting. It follows local callback tables and constant frame-signal keys, and shows more than one caller of shared work. Mutated bindings and dynamic signals can leave an explicit unknown. Recheck old baselines when the set of detected sites changes.
+
+Optional [profile evidence](docs/validation.md) links measurements to a function and caller and compares CPU, GPU, network traffic and queue delay. The [Studio smoke test](docs/validation.md#optional-studio-smoke-test) is for a disposable place. Read [the local results](BENCHMARKS.md) before interpreting scan times or context savings.
+
 ## Adaptive review in 0.3.0
 
 `/rocore:optimize` now chooses a next step from the callback, other work on that path, changes since a baseline and any supplied timing sample. Related signals can change the advice. A full-tree search that also sorts candidates suggests checking membership first. A search paired with a remote protects event ordering before changing the send rate. A slow client capture with only server findings calls for a client timeline. A healthy sample can lead to keeping the current behavior.
 
-CLI JSON includes `decision` with the reasoning, source, check and other candidates. Review priority cannot establish frame cost. Shared code is attributed to the first traced caller. A partial scan or mismatched comparison needs better evidence before edits. In `ROCORE_TOOLS=auto` the session adapts the available tools after scans and Guard checks. Use `rocore_tools` to pin a group and choose `core` to resume automatic selection.
+CLI JSON includes `decision` with the reasoning, source, check and other candidates. Review priority cannot establish frame cost. Site counts use the first traced caller. The current review also considers other traced entry points. A partial scan or mismatched comparison needs better evidence before edits. In `ROCORE_TOOLS=auto` the session adapts the available tools after scans and Guard checks. Use `rocore_tools` to pin a group and choose `core` to resume automatic selection.
 
 The optional [FrameBudget controller](docs/kit.md) adjusts short cosmetic jobs with a recovery window and a configurable backlog threshold. Installing RoCore alone does not change your game's frame rate.
 

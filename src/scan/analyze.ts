@@ -1,4 +1,5 @@
-import { localFacts, properties, signal } from "./patterns.js";
+import { callbackFacts } from "./callbacks.js";
+import { localFacts, signal } from "./patterns.js";
 import type { Finding, Side } from "../types.js";
 import { tokenize, type Token } from "./lexer.js";
 import { label } from "../util/workspace.js";
@@ -14,7 +15,9 @@ interface Scope {
   delta?: string;
   unbounded?: boolean;
   exit?: boolean;
-  wait?: number;
+  paths?: number;
+  continued?: number;
+  yieldState?: "none" | "some" | "all" | "unknown" | "exit";
   calls: Call[];
   sites: Site[];
 }
@@ -26,9 +29,19 @@ export interface Script {
   handlers: (Call & { trigger: string })[];
   incomplete: boolean;
   unknownWaits: number[];
+  unresolved: {line: number; reason: string}[];
   tokens: number;
 }
-type Block = { type: string; previous: Scope; pending?: boolean; gate?: "tail" | "branch" };
+// Reachable paths on a back edge. A slow wait dominates earlier waits on the
+// same path only. Joining branches is a set union, so nesting stays linear.
+const NONE = 1, FAST = 2, SLOW = 4, UNKNOWN = 8;
+function afterWait(paths: number, delay: number) {
+  if (!paths) return 0;
+  if (delay === Infinity) return (paths & SLOW) | (paths & ~SLOW ? UNKNOWN : 0);
+  if (delay >= .1) return SLOW;
+  return (paths & (SLOW | UNKNOWN)) | (paths & (FAST | NONE) ? FAST : 0);
+}
+type Block = { incoming?: number; joined?: number; otherwise?: boolean; type: string; previous: Scope; pending?: boolean; gate?: "tail" | "branch" };
 const tickCalls = new Map(Object.entries({
   ComputeAsync: "path-solve", CreatePath: "path-create", LoadAnimation: "animation-load", ClearAllChildren:"descendants-clear",
   GetTextSize:"text-measure", GetTextBoundsAsync:"text-measure", JSONEncode:"json", JSONDecode:"json",
@@ -50,8 +63,11 @@ function scope(kind: Scope["kind"], line: number, parent?: Scope): Scope {
 
 export function parseScript(file: string, side: Side, source: string): Script {
   const raw = tokenize(source);
-  const tokens = source.includes("[") ? properties(raw) : raw;
   if (raw.length > 200000) throw new Error("Too many tokens");
+  const callbacks = source.includes("[") || (source.includes("Connect") && source.includes("=")) || source.includes("BindToRenderStep")
+    ? callbackFacts(raw, /^(Heartbeat|RenderStepped|PreRender|PreSimulation|PostSimulation|Stepped|PreAnimation|FixedHeartbeat|GetDescendants)$/) : undefined;
+  const tokens = callbacks?.tokens ?? raw;
+  const unresolved = (callbacks?.unknown ?? []).map(line => ({line, reason: "dynamic signal key"}));
   const val = (i: number) => tokens[i]?.type === "string" ? "<string>" : tokens[i]?.value ?? "";
   const identifier = (i: number) => tokens[i]?.type === "name";
   const stringAt = (i: number) => tokens[i]?.type === "string" && /^\w{1,100}$/.test(tokens[i]!.value) ? tokens[i]!.value : "";
@@ -111,7 +127,9 @@ export function parseScript(file: string, side: Side, source: string): Script {
     }
     if (v === "function") {
       const fn = scope("function", t.line, callbackParents.get(i));
-      if (identifier(i + 1)) {
+      const field = callbacks?.names.get(t);
+      if (field) fn.name = field;
+      else if (identifier(i + 1)) {
         const call = named(i + 1);
         fn.name = call.object ? call.object + "." + call.name : call.name;
       } else if (prev === "=" && identifier(i - 2)) {
@@ -124,6 +142,7 @@ export function parseScript(file: string, side: Side, source: string): Script {
     }
     if (v === "for" || v === "while" || v === "repeat") {
       const child = scope(v, t.line, unit);
+      if (v !== "for") child.paths = NONE;
       child.unbounded = v === "while" && next === "true" && val(i + 2) === "do";
       if (v === "for" && unit.kind === "for") add("double-loop");
       enter(v, child, v !== "repeat");
@@ -138,11 +157,17 @@ export function parseScript(file: string, side: Side, source: string): Script {
         const gate = unit.delta && blockAtToken?.type === "function" ? locals?.gate(i,unit.delta,depth) : undefined;
         enter("if",gate === "branch" ? scope("function",t.line) : undefined);
         blocks.at(-1)!.gate = gate;
+        blocks.at(-1)!.incoming = unit.paths;
       }
     }
     if (prev === "else" && expressions.get(blocks.length)) expressions.set(blocks.length, expressions.get(blocks.length)! - 1);
     if ((v === "else" || v === "elseif") && blockAtToken?.type === "if" && !expressions.get(blocks.length)) {
       locals?.exit(blocks.length);
+      if (blockAtToken.incoming !== undefined) {
+        blockAtToken.joined = (blockAtToken.joined ?? 0) | (unit.paths ?? 0);
+        blockAtToken.otherwise = v === "else";
+        unit.paths = blockAtToken.incoming;
+      }
       if (blockAtToken.gate === "branch") unit = blockAtToken.previous;
     }
     if (v === "do") {
@@ -153,6 +178,14 @@ export function parseScript(file: string, side: Side, source: string): Script {
       const block = blocks.pop();
       if (!block || (block.type === "repeat") !== (v === "until")) incomplete = true;
       if (v === "until" && next === "false") unit.unbounded = true;
+      if (block?.type === "if" && block.incoming !== undefined) {
+        unit.paths = (unit.paths ?? 0) | (block.joined ?? 0) | (block.otherwise ? 0 : block.incoming);
+      }
+      if ((block?.type === "while" || block?.type === "repeat") && unit.paths !== undefined) {
+        unit.paths |= unit.continued ?? 0;
+        const paths = unit.paths;
+        unit.yieldState = !paths ? "exit" : paths === NONE ? "none" : paths & NONE ? "some" : paths & UNKNOWN ? "unknown" : "all";
+      }
       if (block) unit = block.previous;
       if (block?.gate === "tail") {
         if (scopes.length >= 12000) throw new Error("Scope limit");
@@ -160,7 +193,14 @@ export function parseScript(file: string, side: Side, source: string): Script {
         scopes.push(unit);
       }
     }
-    if (v === "break" || v === "return" || (v === "error" && next === "(")) unit.exit = true;
+    if (v === "break" || v === "return" || (v === "error" && prev !== "." && prev !== ":" && next === "(")) {
+      unit.exit = true;
+      if (unit.paths !== undefined) unit.paths = 0;
+    }
+    if (v === "continue" && unit.paths !== undefined && ![".",":","local"].includes(prev) && !["=","("].includes(next)) {
+      unit.continued = (unit.continued ?? 0) | unit.paths;
+      unit.paths = 0;
+    }
     if (v === "Text" && prev === "." && next === "=") add("ui-text");
     if (!identifier(i) || next !== "(" || prev === "function" ||
         ([".", ":"].includes(prev) && val(i - 3) === "function")) continue;
@@ -169,7 +209,13 @@ export function parseScript(file: string, side: Side, source: string): Script {
       const n = val(i+2) === ")" ? 0 : val(i+3) === ")" ? locals?.period(i+2) : undefined;
       const delay = v === "Wait" && !signal.test(owner) && !locals?.lookup(owner)?.event ? Infinity : n ?? Infinity;
       if (delay === Infinity && ["while","repeat"].includes(unit.kind) && unknownWaits.length < 8) unknownWaits.push(t.line);
-      unit.wait = Math.max(unit.wait ?? 0, delay);
+      if (unit.paths !== undefined) {
+        const paths = unit.paths;
+        unit.paths = afterWait(paths, delay);
+        const beforeCall = val(i - (prev === "." || prev === ":" ? 3 : 1));
+        if (expressions.get(blocks.length) || ["and","or"].includes(beforeCall) ||
+            (beforeCall === "else" && blockAtToken?.type !== "if")) unit.paths |= paths;
+      }
     }
     if (prev === ":") {
       if (v === "Connect" || v === "ConnectParallel" || v === "BindToRenderStep") {
@@ -185,7 +231,12 @@ export function parseScript(file: string, side: Side, source: string): Script {
         }
         const trigger = v === "BindToRenderStep" ? v : locals?.lookup(owner)?.event ?? (signal.test(owner) ? owner : "");
         if (trigger && val(start) === "function") triggerAt.set(start, trigger);
-        else if (trigger && identifier(start)) handlers.push({ ...named(start), trigger });
+        else if (trigger && identifier(start)) {
+          const call = named(start);
+          if (val(start + (call.object ? 3 : 1)) !== ")" || (call.object && callbacks?.resolve(start, call.name) === null)) {
+            unresolved.push({line: t.line, reason: trigger + " callback is dynamic, mutated or shadowed"});
+          } else handlers.push({ ...call, trigger });
+        }
       }
       const service = services.get(owner) ?? owner;
       const id = v === "GetAsync" && (service === "HttpService" || (owner === ")" && stringAt(i-3) === "HttpService")) ? "http" : tickCalls.get(v);
@@ -216,26 +267,34 @@ export function parseScript(file: string, side: Side, source: string): Script {
     } else active.calls.push({ name: v, line: t.line });
   }
   for (const name of ambiguous) bindings.delete(name);
-  return { file, side, scopes, handlers, bindings, unknownWaits, tokens: raw.length, incomplete: incomplete || !!blocks.length };
+  return { file, side, scopes, handlers, bindings, unknownWaits, unresolved, tokens: raw.length, incomplete: incomplete || !!blocks.length };
 }
 
 interface Visit { entry: number; originSide: Side; s: Script; u: Scope; origin: string; line: number; trigger: string; batch: boolean }
 
-export function auditScripts(scripts: Script[], instances: Map<string, Script | null>): Finding[] {
+export function auditScripts(scripts: Script[], instances: Map<string, Script | null>, notes: string[] = []): Finding[] {
   const result: Finding[] = [];
   const functions = new Map<Script, Map<string, Scope | null>>();
   const location = new Map<Script, string>();
   for (const [name, s] of instances) if (s) location.set(s, name);
   const edges = new Map<Scope, Scope[]>();
-  const hits = new Set<string>();
+  const hits = new Map<string, Finding>();
   function emit(s: Script, id: string, line: number, context: string, via?: string, visit?: Visit) {
     const key = JSON.stringify([s.file, line, id]);
-    if (hits.has(key)) return;
+    const existing = hits.get(key);
+    if (existing) {
+      if (visit && via && visit.entry !== existing.entry && (existing.callers?.length ?? 0) < 7 &&
+          !existing.callers?.some(c=>c.entry === visit.entry)) {
+        (existing.callers ??= []).push({via, trigger: visit.trigger, side: visit.originSide, entry: visit.entry});
+      }
+      return;
+    }
     if (hits.size >= 30000) throw new Error("Too many findings. Narrow the project with .rocoreignore.");
-    hits.add(key);
     result.push({ file: s.file, side: s.side, rule: id, line, context, via, ...(visit ? { entry: visit.entry, originSide: visit.originSide } : {}) });
+    hits.set(key, result.at(-1)!);
   }
   for (const s of scripts) {
+    for (const gap of s.unresolved) if (notes.length < 16) notes.push(label(s.file) + ":" + gap.line + " · UNKNOWN " + gap.reason + ". Inspect the runtime connection.");
     const names = new Map<string, Scope | null>();
     functions.set(s, names);
     for (const u of s.scopes) {
@@ -250,7 +309,12 @@ export function auditScripts(scripts: Script[], instances: Map<string, Script | 
         if (!edges.has(u.parent)) edges.set(u.parent, []);
         edges.get(u.parent)!.push(u);
       }
-      if (u.unbounded && !u.exit && u.wait === undefined) emit(s, "busy-loop", u.line, "loop without a visible exit or wait");
+      if (u.unbounded && u.yieldState === "none" && u.exit && notes.length < 16) {
+        notes.push(label(s.file) + ":" + u.line + " · UNKNOWN conditional exit. Check whether a path can repeat without yielding.");
+      }
+      if (u.unbounded && (u.yieldState === "some" || (u.yieldState === "none" && !u.exit))) {
+        emit(s, "busy-loop", u.line, u.yieldState === "some" ? "conditional wait leaves a path without a yield" : "loop without a visible exit or wait");
+      }
       for (const site of u.sites) {
         if (site.id === "legacy-wait") emit(s, site.id, site.line, "scheduler call");
         if (site.id === "preload-all") emit(s, "preload", site.line, "descendant preload");
@@ -276,21 +340,28 @@ export function auditScripts(scripts: Script[], instances: Map<string, Script | 
   }
   const queue: Visit[] = [];
   let entry = 0;
-  const reached = new Map<Scope, number>();
+  const reached = new Map<Scope, Map<number, number>>();
   const schedule = (v: Visit) => {
     const flag = v.batch ? 2 : 1;
-    if ((reached.get(v.u) ?? 0) >= flag) return;
-    reached.set(v.u, flag);
+    const callers = reached.get(v.u) ?? new Map<number,number>();
+    if ((callers.get(v.entry) ?? 0) >= flag) return;
+    if (!callers.has(v.entry) && callers.size >= 8) {
+      // A ninth batch may still expose physics work hidden on ordinary calls.
+      if (!v.batch || [...callers.values()].includes(2)) return;
+    }
+    callers.set(v.entry,flag);
+    reached.set(v.u,callers);
     queue.push(v);
   };
   for (const s of scripts) {
     for (const u of s.scopes) {
       const loop = u.kind === "while" || u.kind === "repeat";
-      const fast = loop && ((u.wait !== undefined && u.wait < 0.1) || (u.unbounded && !u.exit && u.wait === undefined));
-      if (u.trigger || fast) schedule({ entry: ++entry, originSide: s.side, s, u, origin: s.file, line: u.line, trigger: u.trigger ?? "fast loop", batch: false });
+      const fast = loop && ((u.paths ?? 0) & FAST || u.yieldState === "some" || (u.unbounded && u.yieldState === "none"));
+      if (u.trigger || fast) schedule({ entry: ++entry, originSide: s.side, s, u, origin: s.file, line: u.line, trigger: u.trigger ?? (u.yieldState === "some" ? "potentially fast loop (conditional wait)" : "fast loop"), batch: false });
     }
     for (const h of s.handlers) {
       const target = resolve(s, h);
+      if (!target && notes.length < 16) notes.push(label(s.file) + ":" + h.line + " · UNKNOWN " + h.trigger + " callback. Check the target at runtime.");
       if (target) schedule({ entry: ++entry, originSide: s.side, ...target, origin: s.file, line: h.line, trigger: h.trigger, batch: false });
     }
   }

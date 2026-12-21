@@ -133,7 +133,7 @@ try {
     const module=async p=>import(pathToFileURL(resolve(process.argv[2],"dist",p)).href);
     const old=await module("ops.js"), parse=await module("scan/index.js");
     const reference=await module("types.js");
-    assert.ok(["0.1.0","0.2.0","0.2.1"].includes(reference.VERSION));
+    assert.ok(["0.1.0","0.2.0","0.2.1","0.3.0"].includes(reference.VERSION));
     const timings={};
     for (const [mode,reset] of [["uncached",true],["cached",false]]) {
       const pairs={current:[],prior:[]};
@@ -163,7 +163,7 @@ try {
     radar:{before:before.data.counts,after:after.data.counts,delta:after.data.delta}
   };
   const json=JSON.stringify(data,null,2)+"\n";
-  await writeFile("bench/local-030.json",json);
+  await writeFile("bench/local-040.json",json);
   process.stdout.write(json);
 } finally {
   await rm(root,{recursive:true,force:true});

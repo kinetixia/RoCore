@@ -1,6 +1,6 @@
 {
   "name": "roblox-rocore",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Roblox performance reviews, frame timing and optimization tools for Claude Code.",
   "private": true,
   "license": "MIT",
@@ -9,6 +9,7 @@
   "bin": { "rocore": "dist/cli.js" },
   "engines": { "node": ">=20" },
   "scripts": {
+    "verify:release": "node scripts/verify-release.mjs",
     "build": "tsc -p tsconfig.json && node scripts/manifest.mjs",
     "typecheck": "tsc --noEmit",
     "test": "npm run build && node --test",

@@ -11,6 +11,12 @@ RoCore pomaga znaleźć miejsca, w których gra Roblox wykonuje niepotrzebną pr
 
 Claude może też dobrać narzędzia po zwykłym opisie problemu. Jeśli chcesz zmian w kodzie, napisz to wprost. Przydatne polecenie to `/rocore:optimize Zapisz stan początkowy, popraw radar bez zmiany wyboru celu, uruchom lokalne testy i porównaj wyniki.`
 
+## Co sprawdza wersja 0.4.0
+
+Skaner odróżnia czekanie w pojedynczej gałęzi od czekania w każdej iteracji. Potrafi też powiązać funkcję z tabeli z sygnałem `Heartbeat`. Komunikat `UNKNOWN` wskazuje, gdzie trzeba sprawdzić rzeczywiste podłączenie lub tempo pracy. Gdy wspólna funkcja ma kilka źródeł wywołań, rozwiń wiersz raportu HTML.
+
+Do nagrania można dołączyć zmierzony koszt funkcji, częstotliwość, dane CPU, GPU i sieci. [Instrukcja i przykład](validation.md) pokazują też, jak przeprowadzić próbę w osobnym miejscu testowym. Pomijaj lub opóźniaj wyłącznie pracę kosmetyczną. Zachowaj pełną obsługę zakupów, zapisów i sterowania.
+
 ## Co oznacza wynik
 
 - **High** oznacza, że warto zacząć od tego miejsca. Statyczna analiza sama nie mierzy czasu wykonywania kodu.

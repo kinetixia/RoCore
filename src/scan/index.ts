@@ -161,7 +161,9 @@ export async function scan(root: string, signal?: AbortSignal, only?: string, em
     const name = instancePathFor(rel, mappings);
     if (name) { review.mapped++; instances.set(name, instances.has(name) ? null : s); }
   }
-  review.findings.push(...auditScripts(sources, instances));
+  const notes = review.frequencyNotes ?? [];
+  review.findings.push(...auditScripts(sources, instances, notes));
+  if (notes.length) review.frequencyNotes = notes;
   if (review.findings.length > 30000) throw new Error("Too many findings. Narrow the project with .rocoreignore.");
   review.findings.sort(rank);
   if (!review.scripts && !review.scenes.length) warn("No supported Luau or scene XML in scope.");
