@@ -8,21 +8,23 @@ import type { Result } from "../types.js";
 import { StudioError } from "./client.js";
 import { matchProject } from "./detect.js";
 import { deviceOf, type Facts, type Studio } from "./session.js";
-import { choose, withStudio } from "./project.js";
+import { choose, readProject, withStudio } from "./project.js";
+import { matchTimers, timerText } from "../rhythm.js";
+import type { Timer } from "../types.js";
 
 export const actions = ["detect","measure"] as const;
-export interface StudioArgs { action?: string; side?: string; place?: string; target?: number }
+export interface StudioArgs { action?: string; side?: string; place?: string; target?: number; seconds?: number }
 
 export async function studio(root: string, a: StudioArgs = {}, signal?: AbortSignal): Promise<Result> {
   const { action = "detect", side = "client", target = 60 } = a;
   if (!actions.some(x => x === action)) throw new Error("Choose detect or measure.");
   if (action === "detect") {
-    if (a.side !== undefined || a.target !== undefined) throw new Error("Use side and target with measure.");
+    if (a.side !== undefined || a.target !== undefined || a.seconds !== undefined) throw new Error("Use side, target and seconds with measure.");
     return detect(root, a.place, signal);
   }
   if (side !== "client" && side !== "server") throw new Error("Choose client or server.");
   if (!Number.isInteger(target) || target < 15 || target > 240) throw new Error("Choose an integer target from 15 to 240.");
-  return measure(root, side, target, a.place, signal);
+  return measure(root, side, target, a.seconds ?? 12, a.place, signal);
 }
 
 async function detect(root: string, wanted?: string, signal?: AbortSignal): Promise<Result> {
@@ -62,10 +64,10 @@ export async function activePlaytest(root: string): Promise<Playtest | null> {
 
 const tag = (s: string) => s.normalize("NFKD").replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "").slice(0,48) || "place";
 
-async function sample(s: Studio, id: string, side: "client" | "server"): Promise<Capture> {
+async function sample(s: Studio, id: string, side: "client" | "server", seconds: number): Promise<Capture> {
   for (let attempt = 0; ; attempt++) {
     try {
-      return parseCapture(await s.data(id, side === "client" ? "Client" : "Server", probe(side)));
+      return parseCapture(await s.data(id, side === "client" ? "Client" : "Server", probe(side, seconds)));
     } catch (e) {
       // Loading or a lost window focus can stretch one interval past the limit.
       if (attempt || (e instanceof StudioError && !/Invalid interval|Viewport changed/i.test(e.message))) throw e;
@@ -73,7 +75,8 @@ async function sample(s: Studio, id: string, side: "client" | "server"): Promise
   }
 }
 
-async function measure(root: string, side: "client" | "server", target: number, wanted?: string, signal?: AbortSignal): Promise<Result> {
+async function measure(root: string, side: "client" | "server", target: number, length: number, wanted?: string, signal?: AbortSignal): Promise<Result> {
+  probe(side, length);
   const run = await activePlaytest(root);
   const got = await withStudio(async s => {
     const { choice, lists } = await choose(s, root, wanted, signal);
@@ -91,7 +94,7 @@ async function measure(root: string, side: "client" | "server", target: number, 
     const server = await optional("server facts", () => s.facts(id, "Server"));
     const client = await optional("client facts", () => s.facts(id, "Client"));
     const list = await optional("code revision", async () => lists.get(id) ?? await s.list(id));
-    return { name, server, client, revision: list?.revision, missing, capture: await sample(s, id, side) };
+    return { name, server, client, revision: list?.revision, missing, capture: await sample(s, id, side, length) };
   }, signal);
   const { capture, server, client } = got;
   const players = Math.max(server?.players ?? 0, client?.players ?? 0);
@@ -107,9 +110,20 @@ async function measure(root: string, side: "client" | "server", target: number, 
   const { rate, p50, p95, p99, worst, budget, hitches, overPct, count, seconds, within } = result.a;
   const lines = [`Measured "${label(got.name)}" · ${side} · ${device} · ${players} player(s)${server?.instances === undefined ? "" : ` · ${server.instances} instances`}`, profileText(result), "Saved .rocore/imports/" + file];
   if (got.missing.length) lines.push("Not read · " + got.missing.join(", ") + ". Later comparisons are less certain.");
+  // Look for the loop behind a regular spike while the running code is still the same.
+  const beat = result.a.rhythm;
+  let cause: Timer | undefined;
+  if (beat) {
+    const scan = await readProject(root, {}, signal).catch(e => { if (signal?.aborted) throw e; return undefined; });
+    const fits = matchTimers(beat, scan?.review.timers ?? [], side);
+    cause = fits[0];
+    lines.push(...(fits.length ? ["Loops that can run at that interval", ...fits.slice(0,3).map(t => "- " + timerText(t)), "The match is by time only. Change the wait in a test copy and measure again to confirm."]
+      : ["No loop with that interval was found in the code. Check plugins, bought models and timers built from other values."]));
+  }
   if (run) {
     await writeJsonAtomic(path.join(await folder(root, "playtests"), `${run.runId}-${side}.json`), { v: 1, runId: run.runId, side, capture: file, ...(got.revision ? { codeRevision: got.revision } : {}),
-      measuredAt: at.toISOString(), conditions: { device, players }, summary: { rate, p50, p95, p99, worst, budget, hitches, overPct, count, seconds, within } });
+      measuredAt: at.toISOString(), conditions: { device, players }, summary: { rate, p50, p95, p99, worst, budget, hitches, overPct, count, seconds, within },
+      ...(beat ? { rhythm: { periodMs: beat.periodMs, extraMs: beat.extraMs, hits: beat.hits, beats: beat.beats, ...(cause ? { file: cause.file, line: cause.line, every: cause.every } : {}) } } : {}) });
     lines.push(`Added to PlayerMind run ${run.runId}.`);
     if (run.codeRevision && got.revision && run.codeRevision !== got.revision) lines.push("Studio runs other code than this run started with. PlayerMind will not count the timing as evidence.");
     if (side === "client" && run.device !== device) lines.push(`The run expects a ${run.device} client. This one is ${device}.`);

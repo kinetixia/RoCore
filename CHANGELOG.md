@@ -1,5 +1,16 @@
 # Changes
 
+## 0.7.0
+
+- Find stutters that come back at a steady interval and name the loops in the code that wait that long, with the expensive work they reach. The match is by time only, so every result says how to confirm it.
+- Tell a real p95 change from noise. A comparison shows a 95% range, and the next step is another recording when one pair can't settle it.
+- The lab reports how likely its result is by luck. Fewer than 6 pairs can't prove a difference.
+- Read GPU time per frame on the client and Heartbeat work on the server. When the GPU sets the pace, RoCore stops suggesting script changes.
+- Studio measurements take 12 seconds by default. Choose 5 to 30 with `seconds` or `--seconds`.
+- Pass the interval and its loop to PlayerMind 0.17.0 during a live run.
+- Saved baselines and guard checkpoints stay valid.
+- Tested with simulated recordings, a simulated Studio and the official Luau runtime, not in Roblox Studio itself.
+
 ## 0.6.1
 
 - Wait until all open Studio windows have reported before choosing one. The first answer can miss the right place.

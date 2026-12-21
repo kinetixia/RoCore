@@ -23,7 +23,7 @@ const help = `RoCore ${VERSION} · Roblox performance tools
   compare NAME [--report]            compare the project with a baseline
   gate [--baseline NAME] [--severity high|medium|low]   exit 3 on HOLD
   studio [detect] [--place NAME|ID]  find the open Studio place and compare its code
-  studio measure [--side client|server] [--target 60]   time a running playtest
+  studio measure [--side client|server] [--target 60] [--seconds 12]   time a running playtest
   explain [RULE]                     guidance and verification steps
   probe client|server                print read-only Studio timing Luau
   profile FILE.json [--compare B.json] [--target 60] [--report]
@@ -36,7 +36,7 @@ Use --json and --root DIR on any command. Scan, compare and gate also take
 p95 drift (0..100). Scan, baseline, compare, gate and guard take --source folder|studio. Read imports from .rocore/imports/.`;
 const analysis = ["source", "embedded", "mode", "domain", "offset", "limit", "report", "file", "compare", "target", "severity", "maxRegression"];
 const commands = {
-    lab: [1, 1, ["report"]], guard: [0, 0, ["accept", "embedded", "source"]], studio: [0, 1, ["side", "place", "target"]], updates: [1, 1, []], init: [0, 0, []], scan: [0, 0, analysis], baseline: [1, 1, ["mode", "embedded", "source"]], compare: [1, 1, analysis], gate: [0, 0, [...analysis, "baseline"]],
+    lab: [1, 1, ["report"]], guard: [0, 0, ["accept", "embedded", "source"]], studio: [0, 1, ["side", "place", "target", "seconds"]], updates: [1, 1, []], init: [0, 0, []], scan: [0, 0, analysis], baseline: [1, 1, ["mode", "embedded", "source"]], compare: [1, 1, analysis], gate: [0, 0, [...analysis, "baseline"]],
     explain: [0, 1, []], probe: [1, 1, []], profile: [1, 1, ["compare", "target", "report", "maxRegression"]],
     kit: [0, 1, ["export"]], tune: [1, 1, ["apply", "undo"]],
 };
@@ -66,7 +66,7 @@ export async function run(argv) {
             const arg = argv[++i];
             if (!arg || arg.startsWith("--"))
                 throw new Error("Expected option value.");
-            if (["target", "offset", "limit", "maxRegression"].includes(key)) {
+            if (["target", "seconds", "offset", "limit", "maxRegression"].includes(key)) {
                 if (!/^\d{1,8}$/.test(arg))
                     throw new Error("Expected a nonnegative integer.");
                 opts[key] = Number(arg);

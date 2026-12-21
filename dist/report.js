@@ -114,7 +114,7 @@ function runTable(l) {
   <h2>Runs <span>${l.side} · ${l.width ? l.width + " × " + l.height + " · " : ""}${l.target} Hz</span></h2>
   <p>${l.faster} faster · ${l.slower} slower · ${l.rows.length - l.faster - l.slower} tied. Blue shows the earlier run. The line marks one frame at the target rate. The absolute p95 check allows 5% tolerance.</p>
   <code>${Object.entries(l.limits).map(([k, v]) => esc(k) + " " + v).join(" · ")}</code>
-  <p>Comparability · ${l.comparability}</p>
+  <p>Comparability · ${l.comparability} · chance without a real change ${Number((100 * l.chance).toFixed(1))}%${l.rows.length < 6 ? " · 6 pairs needed to tell" : ""}</p>
   ${rows.join("")}<p>Each pair has the same weight. Check route, device, graphics and player count separately. A short memory change cannot establish a leak.</p></section>`;
 }
 export function render(scan, delta, profile, lab, decision) {

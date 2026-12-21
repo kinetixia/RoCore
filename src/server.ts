@@ -52,8 +52,8 @@ export const tools = [
   tool("baseline","Save a named complete scan under .rocore without overwriting.",{
     embedded, source, name:str("Short baseline name"),
   },["name"],false,(root,a,signal)=>review(root,{save:String(a.name),embedded:a.embedded as boolean|undefined,source:a.source as Source|undefined},signal)),
-  tool("studio","Find the open Roblox Studio place (detect) or measure frame timing in its running playtest (measure). Reads only. Timing joins an open PlayerMind run.",{
-    action:str("Default detect",actions), side:str("Default client",["client","server"]), place:str("Place name, place ID or studio ID when several are open"), target:int(15,240),
+  tool("studio","Find the open Roblox Studio place (detect) or measure frame timing in its running playtest and name the loop behind regular spikes (measure). Reads only. Timing joins an open PlayerMind run.",{
+    action:str("Default detect",actions), side:str("Default client",["client","server"]), place:str("Place name, place ID or studio ID when several are open"), target:int(15,240), seconds:{...int(5,30),description:"Recording length, default 12. Slow loops need 4 rounds"},
   },[],false,(root,a,signal)=>studio(root,a,signal)),
   tool("explain","Inspect one optimization rule or list all rule IDs.",{rule:str("Rule ID")},[],true,(_,a)=>explain(a.rule as string|undefined)),
   tool("profile","Get a read-only Studio probe or analyze one or two timing captures.", {

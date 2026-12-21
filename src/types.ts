@@ -1,4 +1,4 @@
-export const VERSION = "0.6.1";
+export const VERSION = "0.7.0";
 /** The release that last changed rules or call tracing. Saved references stay valid until this moves. */
 export const RULE_SET = "0.5.0";
 export const severity = ["high", "medium", "low"] as const;
@@ -19,6 +19,17 @@ export interface Finding {
   /** Scan-local callback identity, even when two callbacks share a source line. */
   entry?: number;
   originSide?: Side;
+}
+/** A loop that waits a known time between rounds. */
+export interface Timer {
+  file: string;
+  line: number;
+  side: Side;
+  /** Seconds between rounds, without the work itself. */
+  every: number;
+  /** False when a branch or an inner loop can add waiting time. */
+  sure: boolean;
+  work: { rule: string; file: string; line: number }[];
 }
 export interface Scene {
   file: string;
@@ -47,6 +58,7 @@ export interface Scan {
   partial: boolean;
   warnings: string[];
   frequencyNotes?: string[];
+  timers?: Timer[];
   mapped: number;
   scenes: Scene[];
   findings: Finding[];

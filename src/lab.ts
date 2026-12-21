@@ -2,6 +2,7 @@ import { importData, saveReport } from "./util/workspace.js";
 import { parseCapture, summarize, type Stats } from "./profile.js";
 import { compatible, changes } from "./measurements.js";
 import { render } from "./report.js";
+import { pairedChance } from "./noise.js";
 
 interface Limits {
   minSamples: number;
@@ -105,13 +106,14 @@ export async function analyzePlan(root:string,plan:Plan,signal?:AbortSignal) {
       hitches:rows.reduce((n,r)=>n+r[key].hitches,0)};
   };
   const failed=rows.filter(r=>r.issues.length>0).length;
+  const chance=pairedChance(rows.map(r=>Math.log(r.after.p95/r.before.p95)));
   return {
     decision: failed?"HOLD":"CLEAR",target:plan.target,limits:plan.limits,failed,
     comparability:reference.conditions ? "matched" : "unknown",
     side:reference.side,width:reference.width,height:reference.height,rows,
     before:group("before"),after:group("after"),
     medianChange:round(median(rows.map(r=>100*(r.after.p95/r.before.p95-1)))),
-    faster:rows.filter(r=>r.after.p95<r.before.p95).length,
+    chance,faster:rows.filter(r=>r.after.p95<r.before.p95).length,
     slower:rows.filter(r=>r.after.p95>r.before.p95).length,
   };
 }
@@ -124,6 +126,8 @@ export async function lab(root:string,file:string,report=false,signal?:AbortSign
     "Comparability · "+data.comparability,
     `Median p95 ${data.before.p95} → ${data.after.p95} ms · median paired change ${data.medianChange}%`,
     `${data.faster} faster / ${data.slower} slower / ${data.rows.length-data.faster-data.slower} tied. Match route, device and settings.`,
+    data.chance<=.05 ? `The direction is consistent. A difference like this has a ${Number((100*data.chance).toFixed(1))}% chance without a real change.`
+      : data.rows.length<6 ? `${data.rows.length} pairs can't separate a real change from luck. Record at least 6.` : `No proven difference. Luck alone gives this in ${Math.round(100*data.chance)}% of cases.`,
     `Median p50 ${data.before.p50} → ${data.after.p50} ms · median p99 ${data.before.p99} → ${data.after.p99} ms · worst ${data.before.worst} → ${data.after.worst} ms`,
     ...failed,
     ...[...new Set(data.rows.flatMap(row=>row.comparisons))].slice(0,8),

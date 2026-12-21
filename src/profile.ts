@@ -1,6 +1,7 @@
 import { importData } from "./util/workspace.js";
 
-export function probe(side: string) {
+export function probe(side: string, seconds = 5) {
+  if (!Number.isInteger(seconds) || seconds < 5 || seconds > 30) throw new Error("Choose 5 to 30 seconds.");
   if (side !== "client" && side !== "server") throw new Error("Choose client or server.");
   return `-- RoCore | ${side} | read-only Studio playtest timing
 local run = game:GetService("RunService")
@@ -20,21 +21,31 @@ data.width = math.floor(camera.ViewportSize.X+0.5)
 data.height = math.floor(camera.ViewportSize.Y+0.5)` : ""}
 local signal = run.${side === "client" ? "PreRender" : "Heartbeat"}
 signal:Wait()
-local elapsed = 0
-for i=1,360 do
+local elapsed, cost = 0, 0
+for i=1,${seconds * 240} do
   local dt = signal:Wait()
   if not (dt >= 0.00005 and dt <= 10) then error("Invalid interval. Repeat without pausing.") end
   elapsed = elapsed + dt
   data.ms[i] = math.floor(dt*10000+0.5)/10
-  if elapsed >= 5 and i >= 30 then break end
+  local ok, spent = pcall(function() return stats.${side === "client" ? "RenderGPUFrameTime" : "HeartbeatTime"} end)
+  cost = ok and type(spent) == "number" and cost + spent or 0/0
+  if elapsed >= ${seconds} and i >= 30 then break end
 end
 ${side === "client" ? `if camera ~= workspace.CurrentCamera or math.floor(camera.ViewportSize.X+0.5) ~= data.width or math.floor(camera.ViewportSize.Y+0.5) ~= data.height then
   error("Viewport changed. Repeat at one size.")
 end` : ""}
 data.afterMb = memory()
+-- Documented in seconds. A value far above the frame time can only be milliseconds.
+local mean = cost / #data.ms
+if mean > 0 then
+  if mean*1000 <= 3000*elapsed/#data.ms then mean = mean*1000 end
+  data.${side === "client" ? "gpuMs" : "cpuMs"} = math.floor(mean*100+0.5)/100
+end
 return game:GetService("HttpService"):JSONEncode(data)`;
 }
 
+import { findRhythm, rhythmText } from "./rhythm.js";
+import { certainty, type Certainty } from "./noise.js";
 import { channels, validateMeasurements, measured, compatible, changes, type Measurements } from "./measurements.js";
 export interface Capture extends Measurements {
   v: 1;
@@ -83,7 +94,7 @@ export function summarize(c: Capture, target: number) {
     side: c.side, width: c.width, height: c.height, target, budget: round(budget), count: n, seconds: round(duration / 1000),
     rate: round(1000 * n / duration), p50: round(percentile(.50)), p95: round(percentile(.95)), p99: round(percentile(.99)),
     worst: round(sorted[n-1]!), over, overPct: round(100 * over / n), hitches, longest, start: longest ? worstStart + 1 : null,
-    excessMs: round(excess), memoryDelta, step, trace, within: percentile(.95) <= budget * 1.05,
+    excessMs: round(excess), memoryDelta, step, trace, rhythm: findRhythm(c.ms), within: percentile(.95) <= budget * 1.05,
   };
 }
 export type Stats = ReturnType<typeof summarize>;
@@ -94,6 +105,8 @@ export interface Profile {
   delta?: { p95: number; overPoints: number; rate: number };
   warning?: string;
   comparisons?: string[];
+  /** Whether the p95 change is larger than the noise inside both recordings. */
+  certainty?: Certainty;
   regression?: { limitPct: number; changePct: number; exceeded: boolean };
 }
 export interface ProfileArgs { file?: string; compare?: string; capture?: unknown; after?: unknown; target?: number; maxRegression?: number }
@@ -104,9 +117,11 @@ export async function profile(root: string, args: ProfileArgs): Promise<Profile>
   if ((file !== undefined) === (capture !== undefined) || (compare !== undefined && (!file || compare === file)) || (after !== undefined && capture === undefined)) {
     throw new Error("Use file with optional compare, or capture with optional after.");
   }
-  const a = summarize(parseCapture(file !== undefined ? await importData(root, file) : capture), target);
+  const first = parseCapture(file !== undefined ? await importData(root, file) : capture);
+  const a = summarize(first, target);
   if (after === undefined && compare === undefined) return { a,comparability:"single" };
-  const b = summarize(parseCapture(compare !== undefined ? await importData(root, compare) : after), target);
+  const second = parseCapture(compare !== undefined ? await importData(root, compare) : after);
+  const b = summarize(second, target);
   if (a.side !== b.side || a.width !== b.width || a.height !== b.height) {
     return { a, b, comparability:"mismatch", warning: "Different side or viewport. Repeat with matching settings before comparing." };
   }
@@ -115,7 +130,7 @@ export async function profile(root: string, args: ProfileArgs): Promise<Profile>
     limitPct: maxRegression, changePct: round(100 * (b.p95 / a.p95 - 1)),
     exceeded: Math.round(b.p95 * 100) * 100 > Math.round(a.p95 * 100) * (100 + maxRegression),
   };
-  return { a, b, regression, comparability:a.conditions ? "matched" : "unknown", comparisons: changes(a,b), delta: { p95: round(b.p95 - a.p95), overPoints: round(b.overPct - a.overPct), rate: round(b.rate - a.rate) } };
+  return { a, b, regression, certainty: certainty(first.ms,second.ms), comparability:a.conditions ? "matched" : "unknown", comparisons: changes(a,b), delta: { p95: round(b.p95 - a.p95), overPoints: round(b.overPct - a.overPct), rate: round(b.rate - a.rate) } };
 }
 export function profileText(p: Profile) {
   const lines: string[] = [];
@@ -123,6 +138,7 @@ export function profileText(p: Profile) {
     lines.push(`${i ? "B" : "A"} · ${s.side} ${s.width ? s.width + "×" + s.height : ""} · ${s.count} intervals / ${s.seconds}s · ${s.rate} ${s.side === "client" ? "FPS" : "Hz"}`,
       `p50 / p95 / p99 / worst · ${s.p50} / ${s.p95} / ${s.p99} / ${s.worst} ms. ${s.within ? "Within" : "Above"} ${s.budget} ms p95 budget (+5% tolerance).`,
       `${s.overPct}% over · ${s.hitches} at least 50 ms · worst streak ${s.longest}${s.start ? " from #" + s.start : ""} · memory change ${s.memoryDelta === null ? "unknown" : s.memoryDelta + " MB"}`);
+    if (s.rhythm) lines.push(rhythmText(s.rhythm));
     lines.push(...s.details.slice(0,5));
     if (s.count < 100) lines.push("Short sample. Collect more intervals before interpreting p99.");
   }
@@ -130,6 +146,8 @@ export function profileText(p: Profile) {
   if (p.b) lines.push("Comparability · "+p.comparability);
   if (p.warning) lines.push(p.warning);
   if (p.delta) lines.push(`B − A · p95 ${p.delta.p95} ms · over budget ${p.delta.overPoints} pp · rate ${p.delta.rate}/s`);
+  if (p.certainty) lines.push(p.certainty.verdict === "unclear" ? `The change is within the noise of these recordings (95% range ${p.certainty.low}% to ${p.certainty.high}%). Record longer or use lab with 6 pairs.`
+    : `B is ${p.certainty.verdict} beyond the noise of these recordings (95% range ${p.certainty.low}% to ${p.certainty.high}%). Another run can still differ.`);
   if (p.regression) lines.push(`P95 change ${p.regression.changePct}% · ${p.regression.exceeded ? "above" : "within"} ${p.regression.limitPct}% regression allowance.`);
   lines.push("Imported timing. Match device, camera, route and settings. Intervals cannot identify the cause of a hitch.");
   return lines.join("\n");

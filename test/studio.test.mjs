@@ -145,6 +145,23 @@ test("measure saves a valid capture and hands it to the open PlayerMind run", as
   assert.equal(paired.data.profile.comparability, "matched");
 });
 
+test("measure names the loop behind a regular spike and hands it over", async t => {
+  const scripts = [{ names: ["ServerScriptService","Save"], className: "Script", source: "while true do\n\ttask.wait(1)\n\tworkspace:GetDescendants()\nend\n" }];
+  // One spike each second at 60 steps per second.
+  const ms = Array.from({ length: 720 }, (_, i) => i % 58 === 30 ? 66.6 : 16.6);
+  await open(t, [{ id: "a", name: "Save", playing: true, scripts, timing: { server: { v: 1, side: "server", ms } } }]);
+  const root = await makeRoot(t);
+  await put(root, ".playermind/playtest.json", playtest());
+  const r = await studio(root, { action: "measure", side: "server", seconds: 12 });
+  assert.match(r.text, /Spikes repeat about every 1(\.\d+)? s/);
+  assert.match(r.text, /Loops that can run at that interval\n- .*Save.*:1/);
+  const { rhythm } = JSON.parse(await fs.readFile(join(root, `.rocore/playtests/${run}-server.json`), "utf8"));
+  assert.equal(rhythm.line, 1);
+  assert.equal(rhythm.every, 1);
+  assert.equal(rhythm.extraMs, 50);
+  await assert.rejects(studio(root, { action: "measure", seconds: 2 }), /5 to 30/);
+});
+
 test("measure refuses a stopped place and keeps going without optional facts", async t => {
   const place = { id: "a", name: "X", playing: false, scripts: [] };
   const s = await open(t, [place]);

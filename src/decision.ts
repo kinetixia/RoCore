@@ -1,6 +1,7 @@
 import type { Delta } from "./baseline.js";
 import type { Profile } from "./profile.js";
 import { rule } from "./rules.js";
+import { matchTimers, rhythmText, timerText } from "./rhythm.js";
 import type { Finding, Scan } from "./types.js";
 
 export interface Decision {
@@ -87,6 +88,25 @@ export function decide(scan: Scan, profile?: Profile, delta?: Delta, candidates 
   const regressed = !!profile?.regression?.exceeded;
   const hitches = !!sample?.hitches;
   const pressure = !!sample && (!sample.within || hitches || regressed);
+  const beat = sample?.rhythm;
+  // A regular spike names its own cause: something in the game runs at that interval.
+  if (beat && sample) {
+    const fits = matchTimers(beat,scan.timers ?? [],sample.side), top = fits[0];
+    const own = fits.filter(t=>t.side===sample.side || t.side==="module").length;
+    if (top) return {action:"inspect",at:top.file+":"+top.line,signals:[...new Set(top.work.map(w=>w.rule))],
+      reason:`${rhythmText(beat)} ${fits.length===1 ? "One loop in the code" : `${fits.length} loops in the code`} can run at that interval${own ? "" : `, on the other side. In Studio both sides share one computer`}. The match is by time only.`,
+      next:top.work.length ? `Split the work of this loop over several frames or do less per round. It reaches ${top.work.slice(0,3).map(w=>`${w.rule} at ${w.file}:${w.line}`).join(", ")}.`
+        : "Put debug.profilebegin and debug.profileend around the body of this loop and check that the slow frames carry its label.",
+      verify:`Change the wait of this loop in a test copy. If the spikes follow the new interval, it is the cause.`,
+      alternatives:fits.slice(1,3).map(t=>({at:t.file+":"+t.line,reason:timerText(t)}))};
+  }
+  // When the graphics card takes the whole frame, faster scripts can't help.
+  const gpuBound = !!sample && pressure && sample?.side==="client" && sample.gpuMs!==undefined && sample.gpuMs>sample.budget && sample.gpuMs>=.85*sample.p50;
+  if (gpuBound) candidates = candidates.filter(f=>rule(f.rule).domain==="render" || ["busy-loop","store"].includes(f.rule));
+  // One pair of recordings that can't be told apart is no reason to change code.
+  if (regressed && profile?.certainty?.verdict==="unclear" && sample?.within && !hitches) return {
+    action:"repeat-capture",reason:`The p95 change is within the noise of these recordings (${profile.certainty.low}% to ${profile.certainty.high}%).`,
+    next:"Record both versions again for longer, or compare 6 pairs with lab.",verify:"Accept a change only when it repeats on the same route and device."};
   const added = new Set(delta?.rows.filter(r=>r.count>0).map(r=>JSON.stringify([r.file,r.rule])));
   const groups = new Map<number,Group>();
   let standalone = 0;
@@ -132,11 +152,11 @@ export function decide(scan: Scan, profile?: Profile, delta?: Delta, candidates 
     return { g, main, score, span, hard, aligned, opposite, at:main.file+":"+main.line };
   }).sort((a,b)=>b.score-a.score || a.main.file.localeCompare(b.main.file) || a.main.line-b.main.line);
   const best = ranked.find(r=>r.hard || !pressure || r.aligned);
-  const timing = sample ? `${sample.side} p95 ${sample.p95} ms against ${sample.budget} ms, ${sample.hitches} hitches. ` : "";
+  const timing = sample ? `${gpuBound && sample ? `The GPU needs ${sample.gpuMs} ms per frame and sets the pace. ` : ""}${beat ? `${rhythmText(beat)} No loop with that interval was found. ` : ""}${sample.side} p95 ${sample.p95} ms against ${sample.budget} ms, ${sample.hitches} hitches. ` : "";
   if (pressure && !best) return {
-    action:"profile",reason:timing+"No matching callback was traced on that side in this view.",
-    next:`Capture a ${sample!.side} MicroProfiler timeline around the slow interval before changing code.`,
-    verify:"Align profiler spans with the spike. Check render, physics and script costs separately.",
+    action:"profile",reason:timing+(gpuBound ? "Script changes won't raise the frame rate here." : "No matching callback was traced on that side in this view."),
+    next:gpuBound ? "Compare the same view with shadows, transparency and particles reduced one at a time. Check draw calls and overdraw." : `Capture a ${sample!.side} MicroProfiler timeline around the slow interval before changing code.`,
+    verify:gpuBound ? "Measure the same camera position again and compare gpuMs." : "Align profiler spans with the spike. Check render, physics and script costs separately.",
   };
   if (!best && scan.frequencyNotes?.length) return {
     action:"profile",at:scan.frequencyNotes[0]!.split(" · ")[0],reason:scan.frequencyNotes[0]!.includes("UNKNOWN") ? scan.frequencyNotes[0]! : "A loop has a dynamic wait and its rate is unknown.",

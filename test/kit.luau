@@ -95,19 +95,19 @@ function run:IsServer() return side == "server" end
 function run.PreRender:Wait() return delta end
 function run.Heartbeat:Wait() return delta end
 local services = {
-    RunService = run, Stats = {GetTotalMemoryUsageMb = function() return 205.72 end},
+    RunService = run, Stats = {GetTotalMemoryUsageMb = function() return 205.72 end, RenderGPUFrameTime = 0.012},
     HttpService = {JSONEncode = function(_, data) return data end},
 }
 function game:GetService(key) return assert(services[key]) end
 local a = clientProbe()
 assert(a.v == 1 and a.side == "client" and a.width == 1600 and a.beforeMb == 205.7)
-assert(#a.ms >= 300 and #a.ms <= 301 and a.ms[1] == 16.7)
+assert(#a.ms >= 300 and #a.ms <= 301 and a.ms[1] == 16.7 and a.gpuMs == 12 and a.cpuMs == nil)
 fails(serverProbe)
 side = "server"
 delta = 1/120
-services.Stats = {}
+services.Stats = {HeartbeatTime = 7.5}
 local b = serverProbe()
-assert(b.side == "server" and not b.width and not b.afterMb and #b.ms == 360)
+assert(b.side == "server" and not b.width and not b.afterMb and #b.ms >= 600 and #b.ms <= 601 and b.cpuMs == 7.5)
 fails(clientProbe)
 delta = 0.25
 assert(#serverProbe().ms == 30)

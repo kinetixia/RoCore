@@ -43,7 +43,10 @@ function audit(review, sources, located) {
         }
     }
     const notes = review.frequencyNotes ?? [];
-    review.findings.push(...auditScripts(sources, instances, notes));
+    const timers = [];
+    review.findings.push(...auditScripts(sources, instances, notes, timers));
+    if (timers.length)
+        review.timers = timers;
     if (notes.length)
         review.frequencyNotes = notes;
     if (review.findings.length > 30000)

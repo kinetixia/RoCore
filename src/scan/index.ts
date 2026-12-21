@@ -43,7 +43,9 @@ function audit(review: Scan, sources: Script[], located: (s: Script) => string |
     if (name) { review.mapped++; instances.set(name, instances.has(name) ? null : s); }
   }
   const notes = review.frequencyNotes ?? [];
-  review.findings.push(...auditScripts(sources, instances, notes));
+  const timers: NonNullable<Scan["timers"]> = [];
+  review.findings.push(...auditScripts(sources, instances, notes, timers));
+  if (timers.length) review.timers = timers;
   if (notes.length) review.frequencyNotes = notes;
   if (review.findings.length > 30000) throw new Error("Too many findings. Narrow the project with .rocoreignore.");
   review.findings.sort(rank);

@@ -173,6 +173,10 @@ export function parseScript(file, side, source) {
                 const gate = unit.delta && blockAtToken?.type === "function" ? locals?.gate(i, unit.delta, depth) : undefined;
                 enter("if", gate === "branch" ? scope("function", t.line) : undefined);
                 blocks.at(-1).gate = gate;
+                if (gate === "branch")
+                    unit.every = locals.period(i + 3);
+                if (gate === "tail")
+                    blocks.at(-1).every = locals.period(i + 3);
                 blocks.at(-1).incoming = unit.paths;
             }
         }
@@ -224,6 +228,7 @@ export function parseScript(file, side, source) {
                 if (scopes.length >= 12000)
                     throw new Error("Scope limit");
                 unit = scope("function", t.line);
+                unit.every = block.every;
                 scopes.push(unit);
             }
         }
@@ -274,6 +279,15 @@ export function parseScript(file, side, source) {
             const delay = v === "Wait" && !signal.test(owner) && !locals?.lookup(owner)?.event ? Infinity : n ?? Infinity;
             if (delay === Infinity && ["while", "repeat"].includes(unit.kind) && unknownWaits.length < 8)
                 unknownWaits.push(t.line);
+            let loop = unit;
+            while (loop?.kind === "for")
+                loop = loop.parent;
+            if (loop?.kind === "while" || loop?.kind === "repeat") {
+                if (delay === Infinity || loop !== unit || blockAtToken?.type === "if" || expressions.get(blocks.length))
+                    loop.unsure = true;
+                if (delay !== Infinity && loop === unit)
+                    loop.every = (loop.every ?? 0) + delay;
+            }
             if (unit.paths !== undefined) {
                 const paths = unit.paths;
                 unit.paths = afterWait(paths, delay);
@@ -372,7 +386,7 @@ export function parseScript(file, side, source) {
         bindings.delete(name);
     return { file, side, scopes, handlers, bindings, unknownWaits, unresolved, tokens: raw.length, incomplete: incomplete || !!blocks.length };
 }
-export function auditScripts(scripts, instances, notes = []) {
+export function auditScripts(scripts, instances, notes = [], timers = []) {
     const result = [];
     const functions = new Map();
     const location = new Map();
@@ -452,6 +466,26 @@ export function auditScripts(scripts, instances, notes = []) {
         if (u)
             return { s, u };
     }
+    // What a slow loop does each round. The rules skip it, but it can still cause a regular spike.
+    for (const s of scripts)
+        for (const u of s.scopes) {
+            if (!(u.every >= .1 && u.every <= 600) || timers.length >= 500)
+                continue;
+            const work = [], seen = new Set([u]);
+            const todo = [{ s, u }];
+            for (const step of todo) {
+                for (const site of step.u.sites)
+                    if (work.length < 12 && site.id !== "legacy-wait")
+                        work.push({ rule: site.id === "preload-all" ? "preload" : site.id, file: step.s.file, line: site.line });
+                const next = [...(edges.get(step.u) ?? []).map(child => ({ s: step.s, u: child })), ...step.u.calls.map(c => resolve(step.s, c))];
+                for (const n of next)
+                    if (n && !seen.has(n.u) && seen.size < 200) {
+                        seen.add(n.u);
+                        todo.push(n);
+                    }
+            }
+            timers.push({ file: s.file, line: u.line, side: s.side, every: Number(u.every.toFixed(3)), sure: !u.unsure, work });
+        }
     const queue = [];
     let entry = 0;
     const reached = new Map();

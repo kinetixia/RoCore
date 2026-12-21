@@ -7,7 +7,7 @@ RoCore uses the MCP server that comes with Roblox Studio on Windows and macOS. O
 ## Measure from Claude Code
 
 1. Start a playtest and go to the moment you want to measure.
-2. Run `/rocore:studio measure`. It times the client for about five seconds. Ask for the server side separately.
+2. Run `/rocore:studio measure`. It times the client for about 12 seconds. Ask for the server side separately. For stutters more than 2 seconds apart, use `seconds: 30`.
 3. Change one thing, repeat the same route and compare the two files with `/rocore:profile`.
 
 Each capture is saved in `.rocore/imports/` with the place, device, graphics quality, player count, instance count and a hash of the running code. Pairs with other conditions are refused. The instance count may differ by 5%. A scan with source `studio` has the same code hash, so matched profiler spans can raise the priority of a finding.
@@ -30,9 +30,9 @@ print(capture())
 ```
 
 4. Save only the resulting JSON object as `.rocore/imports/before.json`. Exclude timestamps, output prefixes, quotes around the whole result and any additional log lines. Repeat for `after.json`. With an authorized Studio connector Claude can supply the objects directly to `rocore_profile` using `capture` and `after`.
-5. Run `profile before.json --compare after.json --target 60 --report`. Repeat several times. Use the same test and route when evaluating a patch. Investigate spikes with Studio MicroProfiler and script profiling. Network throughput, GPU time and per-script CPU time are separate measurements.
+5. Run `profile before.json --compare after.json --target 60 --report`. Repeat several times. Use the same test and route when evaluating a patch. Investigate spikes with Studio MicroProfiler and script profiling. Network throughput and per-script CPU time are separate measurements.
 
-The code checks Studio play mode and side. It waits once to warm up, then takes at least 30 intervals. It stops after about five seconds or 360 intervals, whichever comes first after that minimum. The client records PreRender intervals and viewport dimensions. The server records Heartbeat intervals. The client checks viewport and camera again at the end. Memory readings from Stats are optional. The snippet uses HttpService for local JSON encoding. It creates no permanent listeners or instances.
+The code checks Studio play mode and side. It waits once to warm up, then takes at least 30 intervals. It stops after the chosen time, 5 seconds for the printed probe, or 240 intervals per second, whichever comes first after that minimum. The client records PreRender intervals and viewport dimensions. The server records Heartbeat intervals. The client checks viewport and camera again at the end. Memory, GPU time on the client and Heartbeat work on the server come from Stats and are optional. The snippet uses HttpService for local JSON encoding. It creates no permanent listeners or instances.
 
 For optional measurements and comparability checks, see [attaching profiler evidence](validation.md#attach-measurements-to-a-capture).
 
@@ -43,6 +43,27 @@ For optional measurements and comparability checks, see [attaching profiler evid
 - The budget is 1,000 divided by target Hz. An interval over 105% of budget counts as over. Hitches count intervals of at least 50 ms independently. The longest streak includes a one-based start index. Each chart bar shows the local maximum within the listed sample range.
 - The absolute gate checks the latest p95. `--max-regression 10` also holds the gate if the later p95 exceeds 110% of the earlier one. This optional comparison uses the reported p95 values at 0.01 ms precision. The range is 0–100 in whole percent.
 - Different sides or viewport dimensions suppress the delta and hold the gate. Other setup differences require manual control. A short change in total process memory cannot establish a leak.
+
+## Regular spikes
+
+A loop with `task.wait(1)` that does too much work causes a stutter every second. RoCore looks for spikes that keep such a beat and lists the loops in your code whose wait fits. It counts the frame that each wait rounds up to and the time the work itself takes. Two loops with the same wait look the same, and so does a plugin or a bought model. Change the wait of one loop in a test copy. If the spikes follow, you found it.
+
+Simulated 12-second recordings with a known loop, random hitches in half of them, at 30, 60 and 144 frames per second. The range covers three random seeds with 100 recordings each. The settings were tuned on one of the seeds.
+
+| Wait of the loop | Beat found and right loop named first |
+|---|---:|
+| 0.25 s | 49–56% |
+| 0.5 s | 82–85% |
+| 1 s | 100% |
+| 1.5 s | 96–99% |
+| 2 s | 98–99% |
+| 3 s | 68–74% |
+
+Random hitches were taken for a beat in at most 0.2% of 600 recordings per seed. Run `node scripts/rhythm-bench.mjs` to repeat this. Real games are messier, and these figures say nothing about them.
+
+## Change or noise
+
+Two recordings of the same code never match exactly. RoCore resamples blocks of neighbouring frames and shows the range that holds the p95 change in 95% of the draws. A range that includes no change is reported as unclear. In the simulation, identical code was called different in 1.7–2.7% of 300 pairs per seed, and a 15% slowdown was always noticed. A flat 5% limit raised fewer false alarms, 1.0–1.7%, but can't tell a short noisy recording from a long steady one. The range covers noise inside the two recordings. It can't see that you took another route.
 
 ## Import contract
 

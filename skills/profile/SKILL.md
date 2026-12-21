@@ -14,3 +14,5 @@ If data is missing, request the generated code from **rocore_profile** with just
 Match device, graphics quality, player count, location, camera, route, side and viewport. Warm up before sampling. Compare several runs. Stop comparisons when the tool reports incompatible inputs. Report p95 and hitch counts with the sample size. Client frame intervals and server step intervals measure different things. A memory change over a few seconds is insufficient to identify a leak. For root cause, inspect the same interval in MicroProfiler.
 
 If a required tool is hidden, select `timing` using **rocore_tools**.
+
+When the result says the change is within noise, say that no difference was shown and record again. Never present it as an improvement or a regression. When it says the GPU sets the pace, look at shadows, transparency, particles and draw calls before scripts.

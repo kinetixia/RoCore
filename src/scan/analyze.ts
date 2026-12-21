@@ -1,6 +1,6 @@
 import { callbackFacts } from "./callbacks.js";
 import { localFacts, signal } from "./patterns.js";
-import type { Finding, Side } from "../types.js";
+import type { Finding, Side, Timer } from "../types.js";
 import { tokenize, type Token } from "./lexer.js";
 import { label } from "../util/workspace.js";
 
@@ -22,6 +22,9 @@ interface Scope {
   fnIndex?: number;
   effect?: "MUST_YIELD" | "MAY_YIELD" | "NO_YIELD" | "UNKNOWN";
   potential?: boolean;
+  /** Known seconds between rounds of a loop or a throttled callback. */
+  every?: number;
+  unsure?: boolean;
   yieldState?: "none" | "some" | "all" | "unknown" | "exit";
   calls: Call[];
   sites: Site[];
@@ -60,7 +63,7 @@ function rangeRuns(v:(i:number)=>string, start:number) {
   const step = (neg ? -1 : 1)*Number(v(i));
   return v(i+1)==="do" && Number.isSafeInteger(step) && (step>0 ? from<=to : step<0 && from>=to);
 }
-type Block = { incoming?: number; joined?: number; otherwise?: boolean; type: string; previous: Scope; pending?: boolean; gate?: "tail" | "branch" };
+type Block = { incoming?: number; joined?: number; otherwise?: boolean; type: string; previous: Scope; pending?: boolean; every?: number; gate?: "tail" | "branch" };
 const tickCalls = new Map(Object.entries({
   ComputeAsync: "path-solve", CreatePath: "path-create", LoadAnimation: "animation-load", ClearAllChildren:"descendants-clear",
   GetTextSize:"text-measure", GetTextBoundsAsync:"text-measure", JSONEncode:"json", JSONDecode:"json",
@@ -184,6 +187,8 @@ export function parseScript(file: string, side: Side, source: string): Script {
         const gate = unit.delta && blockAtToken?.type === "function" ? locals?.gate(i,unit.delta,depth) : undefined;
         enter("if",gate === "branch" ? scope("function",t.line) : undefined);
         blocks.at(-1)!.gate = gate;
+        if (gate === "branch") unit.every = locals!.period(i+3);
+        if (gate === "tail") blocks.at(-1)!.every = locals!.period(i+3);
         blocks.at(-1)!.incoming = unit.paths;
       }
     }
@@ -226,6 +231,7 @@ export function parseScript(file: string, side: Side, source: string): Script {
       if (block?.gate === "tail") {
         if (scopes.length >= 12000) throw new Error("Scope limit");
         unit = scope("function",t.line);
+        unit.every = block.every;
         scopes.push(unit);
       }
     }
@@ -267,6 +273,12 @@ export function parseScript(file: string, side: Side, source: string): Script {
       const n = val(i+2) === ")" ? 0 : val(i+3) === ")" ? locals?.period(i+2) : undefined;
       const delay = v === "Wait" && !signal.test(owner) && !locals?.lookup(owner)?.event ? Infinity : n ?? Infinity;
       if (delay === Infinity && ["while","repeat"].includes(unit.kind) && unknownWaits.length < 8) unknownWaits.push(t.line);
+      let loop: Scope | undefined = unit;
+      while (loop?.kind === "for") loop = loop.parent;
+      if (loop?.kind === "while" || loop?.kind === "repeat") {
+        if (delay === Infinity || loop !== unit || blockAtToken?.type === "if" || expressions.get(blocks.length)) loop.unsure = true;
+        if (delay !== Infinity && loop === unit) loop.every = (loop.every ?? 0) + delay;
+      }
       if (unit.paths !== undefined) {
         const paths = unit.paths;
         unit.paths = afterWait(paths, delay);
@@ -343,7 +355,7 @@ export function parseScript(file: string, side: Side, source: string): Script {
 
 interface Visit { potential?:boolean; entry: number; originSide: Side; s: Script; u: Scope; origin: string; line: number; trigger: string; batch: boolean }
 
-export function auditScripts(scripts: Script[], instances: Map<string, Script | null>, notes: string[] = []): Finding[] {
+export function auditScripts(scripts: Script[], instances: Map<string, Script | null>, notes: string[] = [], timers: Timer[] = []): Finding[] {
   const result: Finding[] = [];
   const functions = new Map<Script, Map<string, Scope | null>>();
   const location = new Map<Script, string>();
@@ -408,6 +420,18 @@ export function auditScripts(scripts: Script[], instances: Map<string, Script | 
     }
     const u = functions.get(s)?.get(c.object ? c.object + "." + c.name : c.name);
     if (u) return { s, u };
+  }
+  // What a slow loop does each round. The rules skip it, but it can still cause a regular spike.
+  for (const s of scripts) for (const u of s.scopes) {
+    if (!(u.every! >= .1 && u.every! <= 600) || timers.length >= 500) continue;
+    const work: Timer["work"] = [], seen = new Set<Scope>([u]);
+    const todo = [{ s, u }];
+    for (const step of todo) {
+      for (const site of step.u.sites) if (work.length < 12 && site.id !== "legacy-wait") work.push({ rule: site.id === "preload-all" ? "preload" : site.id, file: step.s.file, line: site.line });
+      const next = [...(edges.get(step.u) ?? []).map(child => ({ s: step.s, u: child })), ...step.u.calls.map(c => resolve(step.s, c))];
+      for (const n of next) if (n && !seen.has(n.u) && seen.size < 200) { seen.add(n.u); todo.push(n); }
+    }
+    timers.push({ file: s.file, line: u.line, side: s.side, every: Number(u.every!.toFixed(3)), sure: !u.unsure, work });
   }
   const queue: Visit[] = [];
   let entry = 0;
