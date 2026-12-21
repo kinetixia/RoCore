@@ -1,5 +1,12 @@
 # Changes
 
+## 0.5.0
+
+- Follow stable typed declarations, alias chains and function references. Distinguish RunService signals from custom signals and uncertain emitters.
+- Propagate simple wait summaries through synchronous helpers and proven nonempty numeric loops. Keep optional waits visible.
+- Match imported spans against the exact scanned code and caller. Rank measured work without summing overlapping spans. Add comparison status and optional CPU, GPU and queue latency budgets.
+- Expand the common Luau corpus to 40 cases.
+
 ## 0.4.0
 
 - Track paths through conditional waits, exits and continue. Trace local callback tables, stable signal keys and additional callers of shared functions.

@@ -8,6 +8,7 @@ export type Span = {
   calls: number; totalMs: number; instances?: number;
 };
 export interface Measurements {
+  revision?: string;
   conditions?: Conditions;
   cpuMs?: number;
   gpuMs?: number;
@@ -30,6 +31,7 @@ function validSpan(s: Span) {
   return source(file) && !!line && /^[1-9]\d{0,8}$/.test(line) && extra === undefined;
 }
 export function validateMeasurements(m: Measurements) {
+  if (m.revision!==undefined && (typeof m.revision!=="string" || !/^[a-f0-9]{64}$/.test(m.revision))) return false;
   const c = m.conditions;
   if (c !== undefined && (!keys(c,["scene","device","settings","players","instances"]) ||
       !tag(c.scene) || !tag(c.device) || !tag(c.settings) || !count(c.players) || !count(c.instances))) return false;
@@ -47,7 +49,7 @@ export function measured(c: Measurements, durationMs: number) {
     ...(values.length ? ["Imported averages and queue latency · "+values.join(" · ")] : []),
     ...(spans ?? []).map(s=>`Measured ${s.source} · ${s.calls} calls · ${s.hz}/s · ${s.meanMs} ms/call · ${s.totalMs} ms total${s.instances === undefined ? "" : " · "+s.instances+" instances"}`),
   ];
-  return {conditions:c.conditions, cpuMs:c.cpuMs, gpuMs:c.gpuMs, networkKbps:c.networkKbps, queueP95Ms:c.queueP95Ms, spans, details};
+  return {revision:c.revision, conditions:c.conditions, cpuMs:c.cpuMs, gpuMs:c.gpuMs, networkKbps:c.networkKbps, queueP95Ms:c.queueP95Ms, spans, details};
 }
 type Sample = ReturnType<typeof measured> & {seconds:number; memoryDelta:number|null};
 export function compatible(a: Sample, b: Sample) {

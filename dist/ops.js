@@ -58,13 +58,18 @@ export async function review(root, opts = {}, signal) {
     }
     const visible = domain ? findings.filter(f => rule(f.rule).domain === domain) : findings;
     const decision = decide(scanResult, measured, delta, visible);
+    const capture = measured?.b ?? measured?.a;
+    if (capture?.spans?.length && !decision.span)
+        lines.push(capture.revision !== scanResult.revision ?
+            "Profiler revision missing or stale. Spans excluded from priority." :
+            "No measured priority for this decision. Check conditions, side, file, function, line and caller.");
     if (!offset)
         lines.push(describe(decision, mode === "sonnet"));
     const selected = visible.slice(offset, offset + limit);
     const explained = new Set();
     for (const f of selected) {
         const g = rule(f.rule);
-        lines.push(`- ${g.severity} ${f.rule} · ${f.file}:${f.line} · ${f.context}${f.via ? " via " + f.via : ""}`);
+        lines.push(`- ${g.severity} ${f.rule} · ${f.file}:${f.line} · ${f.context}${f.potential ? " (potential, rate unknown)" : ""}${f.via ? " via " + f.via : ""}`);
         if (f.callers?.length)
             lines.push("  Also via " + f.callers.slice(0, 3).map(c => c.trigger + " · " + c.via).join(", "));
         if (mode === "opus" && !explained.has(f.rule) && (!decision.signals?.includes(f.rule) || offset > 0))

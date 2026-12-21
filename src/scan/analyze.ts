@@ -17,6 +17,11 @@ interface Scope {
   exit?: boolean;
   paths?: number;
   continued?: number;
+  exits?: number;
+  guaranteed?: boolean;
+  fnIndex?: number;
+  effect?: "MUST_YIELD" | "MAY_YIELD" | "NO_YIELD" | "UNKNOWN";
+  potential?: boolean;
   yieldState?: "none" | "some" | "all" | "unknown" | "exit";
   calls: Call[];
   sites: Site[];
@@ -26,7 +31,7 @@ export interface Script {
   side: Side;
   scopes: Scope[];
   bindings: Map<string, string>;
-  handlers: (Call & { trigger: string })[];
+  handlers: (Call & { trigger: string; potential?: boolean })[];
   incomplete: boolean;
   unknownWaits: number[];
   unresolved: {line: number; reason: string}[];
@@ -40,6 +45,20 @@ function afterWait(paths: number, delay: number) {
   if (delay === Infinity) return (paths & SLOW) | (paths & ~SLOW ? UNKNOWN : 0);
   if (delay >= .1) return SLOW;
   return (paths & (SLOW | UNKNOWN)) | (paths & (FAST | NONE) ? FAST : 0);
+}
+function compose(paths:number, effect:number) {
+  return (effect & NONE ? paths : 0) | (effect & FAST ? afterWait(paths,0) : 0) |
+    (effect & SLOW ? afterWait(paths,1) : 0) | (effect & UNKNOWN ? afterWait(paths,Infinity) : 0);
+}
+function rangeRuns(v:(i:number)=>string, start:number) {
+  if (v(start+2)!=="=" || v(start+4)!==",") return false;
+  const from = Number(v(start+3)), to = Number(v(start+5));
+  if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to)) return false;
+  if (v(start+6)==="do") return from<=to;
+  if (v(start+6)!==",") return false;
+  const neg=v(start+7)==="-", i=start+(neg?8:7);
+  const step = (neg ? -1 : 1)*Number(v(i));
+  return v(i+1)==="do" && Number.isSafeInteger(step) && (step>0 ? from<=to : step<0 && from>=to);
 }
 type Block = { incoming?: number; joined?: number; otherwise?: boolean; type: string; previous: Scope; pending?: boolean; gate?: "tail" | "branch" };
 const tickCalls = new Map(Object.entries({
@@ -64,7 +83,7 @@ function scope(kind: Scope["kind"], line: number, parent?: Scope): Scope {
 export function parseScript(file: string, side: Side, source: string): Script {
   const raw = tokenize(source);
   if (raw.length > 200000) throw new Error("Too many tokens");
-  const callbacks = source.includes("[") || (source.includes("Connect") && source.includes("=")) || source.includes("BindToRenderStep")
+  const callbacks = (source.includes("function") && /\b(?:while|repeat)\b/.test(source)) || source.includes("[") || (source.includes("Connect") && source.includes("=")) || source.includes("BindToRenderStep")
     ? callbackFacts(raw, /^(Heartbeat|RenderStepped|PreRender|PreSimulation|PostSimulation|Stepped|PreAnimation|FixedHeartbeat|GetDescendants)$/) : undefined;
   const tokens = callbacks?.tokens ?? raw;
   const unresolved = (callbacks?.unknown ?? []).map(line => ({line, reason: "dynamic signal key"}));
@@ -84,6 +103,9 @@ export function parseScript(file: string, side: Side, source: string): Script {
   const bindings = new Map<string, string>();
   const ambiguous = new Set<string>();
   const triggerAt = new Map<number, string>();
+  const functionNames = new Map<number,string>();
+  const summaries = new Map<number,number>();
+  const potential = new Set<number>();
   const callbackParents = new Map<number,Scope>();
   const expressions = new Map<number,number>();
   let incomplete = false;
@@ -135,14 +157,19 @@ export function parseScript(file: string, side: Side, source: string): Script {
       } else if (prev === "=" && identifier(i - 2)) {
         fn.name = val(i - 3) === "." ? val(i - 4) + "." + val(i - 2) : val(i - 2);
       }
+      if (fn.name) functionNames.set(i,fn.name);
       fn.trigger = triggerAt.get(i);
+      fn.potential = potential.has(i);
+      fn.fnIndex = i;
+      fn.paths = NONE;
       if (fn.trigger === "Heartbeat" && next === "(" && identifier(i+2)) fn.delta = val(i+2);
       enter(v, fn);
       continue;
     }
     if (v === "for" || v === "while" || v === "repeat") {
       const child = scope(v, t.line, unit);
-      if (v !== "for") child.paths = NONE;
+      child.paths = NONE;
+      child.guaranteed = v==="repeat" || (v==="for" && rangeRuns(val,i));
       child.unbounded = v === "while" && next === "true" && val(i + 2) === "do";
       if (v === "for" && unit.kind === "for") add("double-loop");
       enter(v, child, v !== "repeat");
@@ -186,6 +213,15 @@ export function parseScript(file: string, side: Side, source: string): Script {
         const paths = unit.paths;
         unit.yieldState = !paths ? "exit" : paths === NONE ? "none" : paths & NONE ? "some" : paths & UNKNOWN ? "unknown" : "all";
       }
+      if (block?.type==="function" && unit.fnIndex!==undefined) {
+        const paths=(unit.paths ?? NONE) | (unit.exits ?? 0);
+        unit.effect=paths===NONE ? "NO_YIELD" : !paths || paths&UNKNOWN ? "UNKNOWN" : paths&NONE ? "MAY_YIELD" : "MUST_YIELD";
+        summaries.set(unit.fnIndex,paths || NONE);
+      }
+      if ((block?.type==="for" || block?.type==="repeat") && block.previous.paths!==undefined) {
+        const effect=(unit.paths ?? NONE) | (unit.exits ?? 0) | (unit.continued ?? 0);
+        block.previous.paths=compose(block.previous.paths,effect | (unit.guaranteed ? 0 : NONE));
+      }
       if (block) unit = block.previous;
       if (block?.gate === "tail") {
         if (scopes.length >= 12000) throw new Error("Scope limit");
@@ -195,7 +231,16 @@ export function parseScript(file: string, side: Side, source: string): Script {
     }
     if (v === "break" || v === "return" || (v === "error" && prev !== "." && prev !== ":" && next === "(")) {
       unit.exit = true;
-      if (unit.paths !== undefined) unit.paths = 0;
+      if (unit.paths !== undefined) {
+        unit.exits=(unit.exits ?? 0) | unit.paths;
+        if (v==="return") {
+          // A return nested in a loop can leave a helper before its final wait.
+          for (let parent=unit.parent; parent; parent=parent.parent) {
+            if (parent.kind==="function") { parent.exits=(parent.exits ?? 0)|NONE; break; }
+          }
+        }
+        unit.paths = 0;
+      }
     }
     if (v === "continue" && unit.paths !== undefined && ![".",":","local"].includes(prev) && !["=","("].includes(next)) {
       unit.continued = (unit.continued ?? 0) | unit.paths;
@@ -205,7 +250,20 @@ export function parseScript(file: string, side: Side, source: string): Script {
     if (!identifier(i) || next !== "(" || prev === "function" ||
         ([".", ":"].includes(prev) && val(i - 3) === "function")) continue;
     const owner = val(i - 2);
-    if (v === "wait" && (prev !== "." || owner === "task") || v === "Wait" && prev === ":") {
+    if (unit.paths!==undefined && ![".",":"].includes(prev) && callbacks) {
+      const index=callbacks.localFunction(i);
+      if (index!==undefined) {
+        const result=summaries.get(index);
+        if (result===undefined) {
+          if (unit.kind==="function") unit.exits=(unit.exits ?? 0)|NONE;
+        } else {
+          const optional=expressions.get(blocks.length) || ["and","or","elseif"].includes(prev);
+          unit.paths=compose(unit.paths,result | (optional ? NONE : 0));
+          if (result&UNKNOWN && ["while","repeat"].includes(unit.kind) && unknownWaits.length<8) unknownWaits.push(t.line);
+        }
+      }
+    }
+    if (v === "wait" && (owner==="task" && prev==="." || ![".",":"].includes(prev)) || v === "Wait" && prev === ":") {
       const n = val(i+2) === ")" ? 0 : val(i+3) === ")" ? locals?.period(i+2) : undefined;
       const delay = v === "Wait" && !signal.test(owner) && !locals?.lookup(owner)?.event ? Infinity : n ?? Infinity;
       if (delay === Infinity && ["while","repeat"].includes(unit.kind) && unknownWaits.length < 8) unknownWaits.push(t.line);
@@ -229,13 +287,26 @@ export function parseScript(file: string, side: Side, source: string): Script {
             if (k === "," && depth === 0) count++;
           }
         }
-        const trigger = v === "BindToRenderStep" ? v : locals?.lookup(owner)?.event ?? (signal.test(owner) ? owner : "");
+        let trigger = v === "BindToRenderStep" ? v : locals?.lookup(owner)?.event ?? (signal.test(owner) ? owner : "");
+        const receiver = v==="BindToRenderStep" ? owner : val(i-3)==="." ? val(i-4) : "";
+        const custom = callbacks?.tableNames.has(receiver) || (services.has(receiver) && services.get(receiver)!=="RunService");
+        const service = services.get(receiver)==="RunService" && !callbacks?.invalid.has(receiver) ||
+          receiver===")" && val(i-7)==="GetService" && stringAt(i-5)==="RunService" ||
+          receiver==="RunService" && val(i-5)==="." && val(i-6)==="game";
+        if (trigger && custom) {
+          unresolved.push({line:t.line,reason:"custom signal named "+trigger+" has no known frame rate"});
+          trigger="";
+        }
+        if (trigger && !service) potential.add(start);
         if (trigger && val(start) === "function") triggerAt.set(start, trigger);
         else if (trigger && identifier(start)) {
           const call = named(start);
-          if (val(start + (call.object ? 3 : 1)) !== ")" || (call.object && callbacks?.resolve(start, call.name) === null)) {
+          const def = call.object ? callbacks?.resolve(start,call.name) : undefined;
+          const name = def != null ? functionNames.get(def) : undefined;
+          if (val(start + (call.object ? 3 : 1)) !== ")" || def===null || (def!==undefined && !name)) {
             unresolved.push({line: t.line, reason: trigger + " callback is dynamic, mutated or shadowed"});
-          } else handlers.push({ ...call, trigger });
+          } else if (name) handlers.push({name,line:call.line,trigger,potential:potential.has(start)});
+          else handlers.push({ ...call, trigger, potential:potential.has(start) });
         }
       }
       const service = services.get(owner) ?? owner;
@@ -270,7 +341,7 @@ export function parseScript(file: string, side: Side, source: string): Script {
   return { file, side, scopes, handlers, bindings, unknownWaits, unresolved, tokens: raw.length, incomplete: incomplete || !!blocks.length };
 }
 
-interface Visit { entry: number; originSide: Side; s: Script; u: Scope; origin: string; line: number; trigger: string; batch: boolean }
+interface Visit { potential?:boolean; entry: number; originSide: Side; s: Script; u: Scope; origin: string; line: number; trigger: string; batch: boolean }
 
 export function auditScripts(scripts: Script[], instances: Map<string, Script | null>, notes: string[] = []): Finding[] {
   const result: Finding[] = [];
@@ -290,7 +361,7 @@ export function auditScripts(scripts: Script[], instances: Map<string, Script | 
       return;
     }
     if (hits.size >= 30000) throw new Error("Too many findings. Narrow the project with .rocoreignore.");
-    result.push({ file: s.file, side: s.side, rule: id, line, context, via, ...(visit ? { entry: visit.entry, originSide: visit.originSide } : {}) });
+    result.push({ file: s.file, side: s.side, rule: id, line, context, via, ...(visit ? { entry: visit.entry, originSide: visit.originSide, fn: visit.u.name ?? "anonymous", ...(visit.potential ? {potential:true} : {}) } : {}) });
     hits.set(key, result.at(-1)!);
   }
   for (const s of scripts) {
@@ -357,12 +428,12 @@ export function auditScripts(scripts: Script[], instances: Map<string, Script | 
     for (const u of s.scopes) {
       const loop = u.kind === "while" || u.kind === "repeat";
       const fast = loop && ((u.paths ?? 0) & FAST || u.yieldState === "some" || (u.unbounded && u.yieldState === "none"));
-      if (u.trigger || fast) schedule({ entry: ++entry, originSide: s.side, s, u, origin: s.file, line: u.line, trigger: u.trigger ?? (u.yieldState === "some" ? "potentially fast loop (conditional wait)" : "fast loop"), batch: false });
+      if (u.trigger || fast) schedule({ entry: ++entry, originSide: s.side, s, u, origin: s.file, line: u.line, potential:u.potential, trigger: u.trigger ?? (u.yieldState === "some" ? "potentially fast loop (conditional wait)" : "fast loop"), batch: false });
     }
     for (const h of s.handlers) {
       const target = resolve(s, h);
       if (!target && notes.length < 16) notes.push(label(s.file) + ":" + h.line + " · UNKNOWN " + h.trigger + " callback. Check the target at runtime.");
-      if (target) schedule({ entry: ++entry, originSide: s.side, ...target, origin: s.file, line: h.line, trigger: h.trigger, batch: false });
+      if (target) schedule({ entry: ++entry, originSide: s.side, ...target, origin: s.file, line: h.line, potential:h.potential, trigger: h.trigger, batch: false });
     }
   }
   for (const v of queue) {

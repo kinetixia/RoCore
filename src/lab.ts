@@ -10,6 +10,9 @@ interface Limits {
   maxStreak?: number;
   maxHitches?: number;
   maxMemoryGrowthMb?: number;
+  maxCpuMs?: number;
+  maxGpuMs?: number;
+  maxQueueP95Ms?: number;
 }
 interface Plan {
   target: number;
@@ -27,12 +30,14 @@ export function parsePlan(raw:unknown):Plan {
       raw.pairs.length<3 || raw.pairs.length>12 || (raw.target!==undefined && !inRange(raw.target,15,240)))
     throw new Error("Use a v1 lab plan with 3–12 pairs and a target of 15–240 Hz.");
   const bounds:Record<string,[number,number]>={
+    maxCpuMs:[0,10000],maxGpuMs:[0,10000],maxQueueP95Ms:[0,10000000],
     minSamples:[30,10000],maxRegression:[0,100],maxOverPct:[0,100],
     maxStreak:[0,10000],maxHitches:[0,10000],maxMemoryGrowthMb:[0,10000000],
   };
   if (raw.limits !== undefined && (!object(raw.limits,Object.keys(bounds)) ||
-    !Object.entries(raw.limits).every(([k,v])=>inRange(v,...bounds[k]!))))
-    throw new Error("Invalid lab budget. Use integer thresholds.");
+    !Object.entries(raw.limits).every(([k,v])=>["maxCpuMs","maxGpuMs","maxQueueP95Ms"].includes(k)
+      ? typeof v==="number" && Number.isFinite(v) && v>=0 && v<=bounds[k]![1] : inRange(v,...bounds[k]!))))
+    throw new Error("Invalid lab budget. Use integer thresholds except for CPU, GPU and queue milliseconds.");
   const names=new Set<string>();
   for (const pair of raw.pairs) {
     if (!object(pair,["before","after"])) throw new Error("Each pair requires before and after filenames.");
@@ -68,6 +73,11 @@ function assess(a:Stats,b:Stats,limits:Limits) {
     if (b.memoryDelta===null) issues.push("memory data missing");
     else if (b.memoryDelta>limits.maxMemoryGrowthMb) issues.push("memory growth");
   }
+  for (const [k,limit] of [["cpuMs",limits.maxCpuMs],["gpuMs",limits.maxGpuMs],["queueP95Ms",limits.maxQueueP95Ms]] as const) {
+    if (limit===undefined) continue;
+    if (b[k]===undefined) issues.push(k+" missing");
+    else if (b[k]>limit) issues.push(k+" above budget");
+  }
   const changePct=100*(b.p95/a.p95-1);
   return {before:summary(a),after:summary(b),comparisons:changes(a,b),issues,changePct:round(changePct)};
 }
@@ -97,6 +107,7 @@ export async function analyzePlan(root:string,plan:Plan,signal?:AbortSignal) {
   const failed=rows.filter(r=>r.issues.length>0).length;
   return {
     decision: failed?"HOLD":"CLEAR",target:plan.target,limits:plan.limits,failed,
+    comparability:reference.conditions ? "matched" : "unknown",
     side:reference.side,width:reference.width,height:reference.height,rows,
     before:group("before"),after:group("after"),
     medianChange:round(median(rows.map(r=>100*(r.after.p95/r.before.p95-1)))),
@@ -110,6 +121,7 @@ export async function lab(root:string,file:string,report=false,signal?:AbortSign
   const failed=data.rows.flatMap((row,i)=>row.issues.length ? ["Pair "+(i+1)+" · "+row.issues.join(", ")] : []);
   const lines=[
     `Lab ${data.decision} · ${data.side} · ${data.rows.length} pairs · ${data.failed} outside limits · ${data.target} Hz`,
+    "Comparability · "+data.comparability,
     `Median p95 ${data.before.p95} → ${data.after.p95} ms · median paired change ${data.medianChange}%`,
     `${data.faster} faster / ${data.slower} slower / ${data.rows.length-data.faster-data.slower} tied. Match route, device and settings.`,
     `Median p50 ${data.before.p50} → ${data.after.p50} ms · median p99 ${data.before.p99} → ${data.after.p99} ms · worst ${data.before.worst} → ${data.after.worst} ms`,

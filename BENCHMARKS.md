@@ -1,5 +1,30 @@
 # Local benchmarks
 
+## 0.5.0 typed signals, waits and profile matching
+
+[Raw samples and inputs](bench/local-050.json) · [Shared Luau cases](test/luau-corpus.json) · [Studio validation procedure](docs/validation.md)
+
+Nine alternating pairs on Linux x64 with Node 24.22.3 scanned 1,000 scripts. Both versions found the expected 20 frame-driven traversals and left 80 one-off traversals unflagged. Both matched 60 additional synthetic cases with zero hits on their paired controls.
+
+| Median scan time | 0.4.0 | 0.5.0 |
+|---|---:|---:|
+| Empty cache | 224.08 ms | 238.76 ms |
+| Reused analysis | 116.20 ms | 116.84 ms |
+
+Both medians increased in this run. The table uses the paired samples under `previous.timings`. The top-level timings are a separate standalone run. Reproduce with `node scripts/bench.mjs /path/to/built-0.4.0`.
+
+| Estimated text input | Opus format | Sonnet format |
+|---|---:|---:|
+| Without plugin, all files | 264,954 | 264,954 |
+| Without plugin, keyword-matched files | 28,593 | 28,593 |
+| Without plugin, matched lines and paths only | 1,725 | 1,725 |
+| RoCore, first page only | 342 | 204 |
+| RoCore, all pages, adaptive catalog, refresh, skill and flagged files | 8,982 | 9,008 |
+
+The last row is unchanged from [0.4.0](bench/local-040.json). Matched lines omit surrounding code. Estimates use character count divided by four, rounded up. No paid model calls were made.
+
+The common corpus now contains 40 cases. Separate regressions cover waits in helpers and nested loops, conditional waits, custom emitters, mismatched source revisions and missing budget measurements. Local type checking, 147 tests, standalone Luau checks and release verification passed. Imported profiles in tests use synthetic samples. Scan times and mocked services cannot establish gameplay FPS, replication behavior or performance on real devices.
+
 ## 0.4.0 loop paths and callbacks
 
 [Raw samples and inputs](bench/local-040.json) · [Shared test cases](test/luau-corpus.json) · [Studio validation procedure](docs/validation.md)

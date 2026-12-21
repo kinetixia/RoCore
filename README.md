@@ -4,6 +4,12 @@
 
 [Po polsku](docs/START-PL.md) · [Benchmarks](BENCHMARKS.md) · [Luau kit](docs/kit.md) · [Timing guide](docs/timing.md) · [Updates](docs/updates.md) · [Privacy](PRIVACY.md)
 
+## Helper waits and profile matching in 0.5.0
+
+RoCore follows typed signal aliases and local callback references. A helper that reliably waits or a numeric loop that runs at least once can explain why a scan is already paced. A custom table with a `Heartbeat` field has no established frame rate. Unknown emitters remain potential leads.
+
+Profiler spans with a matching scan revision, side, file, function, line, caller and recorded conditions can now influence the next review. Optional lab budgets cover CPU, GPU and cosmetic queue delay. [Match a recording](docs/validation.md) or inspect the [local benchmarks](BENCHMARKS.md).
+
 ## Loop paths and measured work in 0.4.0
 
 Start with `/rocore:scan`. RoCore checks which paths in a loop can reach the next iteration without waiting. It follows local callback tables and constant frame-signal keys, and shows more than one caller of shared work. Mutated bindings and dynamic signals can leave an explicit unknown. Recheck old baselines when the set of detected sites changes.

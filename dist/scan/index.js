@@ -211,6 +211,7 @@ export async function scan(root, signal, only, embedded = false) {
     const scope = hash(JSON.stringify([embedded, ignoreKeys.sort()]));
     if (only !== undefined)
         return { review, requested, fingerprints, scope };
+    review.revision = hash(JSON.stringify([scope, [...fingerprints].sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)]));
     if (!projects)
         mappings.push(...DEFAULT_TEMPLATE_MAPPINGS);
     mappings.sort((a, b) => b.fsPath.length - a.fsPath.length);

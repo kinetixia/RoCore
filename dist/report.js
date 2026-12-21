@@ -19,6 +19,7 @@ function timing(profile) {
     const { a, b, delta, warning, regression } = profile;
     const signed = (n) => (n > 0 ? "+" : "") + n;
     return `<section><h2>Timing <span>${a.target} Hz target</span></h2>
+${b ? `<p>Comparability · ${profile.comparability}</p>` : ""}
 ${(profile.comparisons ?? []).map(row => `<p>${esc(row)}</p>`).join("")}
 ${warning ? `<aside>${esc(warning)}</aside>` : ""}
 ${delta ? `<aside>B − A &nbsp; / &nbsp; P95 ${signed(delta.p95)} ms &nbsp; / &nbsp; Above budget ${signed(delta.overPoints)} pp &nbsp; / &nbsp; Rate ${signed(delta.rate)}/s</aside>` : ""}
@@ -30,7 +31,7 @@ function item(f) {
     const g = rule(f.rule);
     return `<details data-domain="${g.domain}" data-priority="${g.severity}">
 <summary><b class="${g.severity}">${g.severity}</b><div>${esc(g.title)}<code>${esc(f.file)} · L${f.line} · ${f.side}</code></div><span>${g.domain} +</span></summary>
-<div class="body"><small>${esc(f.context)}${f.via ? " · from " + esc(f.via) : ""}</small>
+<div class="body"><small>${esc(f.context)}${f.potential ? " · potential, verify emitter and frequency" : ""}${f.via ? " · from " + esc(f.via) : ""}</small>
 ${(f.callers ?? []).map(c => `<p>Also via ${esc(c.trigger)} · ${esc(c.via)} · ${c.side}</p>`).join("")}
 <p>${esc(g.why)}</p><h4>Proposed change</h4><p>${esc(g.change)}</p><h4>How to check</h4><p>${esc(g.verify)}</p>
 <code>rocore explain ${f.rule}${g.kit ? " &nbsp; / &nbsp; rocore kit " + g.kit : ""}</code></div></details>`;
@@ -95,6 +96,7 @@ function runTable(l) {
     const max = Math.max(...l.rows.flatMap(r => [r.before.p95, r.after.p95]), 1000 / l.target);
     const bar = (value, color) => `<rect x="0" y="0" height="10" width="${100 * value / max}" fill="${color}" rx="1"/>`;
     const rows = l.rows.map((r, i) => `<article>
+  <p>Comparability · ${l.comparability}</p>
   <h3>Pair ${i + 1} <span>${r.changePct > 0 ? "+" : ""}${r.changePct}% p95</span></h3>
   <svg width="100%" height="42" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="Before and after p95">
     ${bar(r.before.p95, "#8fbaff")}<g transform="translate(0 14)">${bar(r.after.p95, r.issues.length ? "#ff9475" : "#6ce9bb")}</g>

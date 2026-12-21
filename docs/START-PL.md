@@ -11,6 +11,12 @@ RoCore pomaga znaleźć miejsca, w których gra Roblox wykonuje niepotrzebną pr
 
 Claude może też dobrać narzędzia po zwykłym opisie problemu. Jeśli chcesz zmian w kodzie, napisz to wprost. Przydatne polecenie to `/rocore:optimize Zapisz stan początkowy, popraw radar bez zmiany wyboru celu, uruchom lokalne testy i porównaj wyniki.`
 
+## Co sprawdza wersja 0.5.0
+
+Skaner rozpoznaje typowane aliasy, sprawdza pochodzenie sygnału i uwzględnia czekanie w lokalnej funkcji pomocniczej. Jeśli pętla wewnętrzna może wykonać się zero razy, znajdujący się w niej `wait` nie wystarcza do wyciszenia ostrzeżenia.
+
+Aby pomiary wpłynęły na priorytety, podaj w nagraniu `revision` ze skanu mierzonej wersji, warunki testu i lokalizację wywołania. Pole `comparability` informuje o zgodności nagrań. Ustawione limity CPU, GPU i czasu oczekiwania w kolejce wymagają danych po zmianie.
+
 ## Co sprawdza wersja 0.4.0
 
 Skaner odróżnia czekanie w pojedynczej gałęzi od czekania w każdej iteracji. Potrafi też powiązać funkcję z tabeli z sygnałem `Heartbeat`. Komunikat `UNKNOWN` wskazuje, gdzie trzeba sprawdzić rzeczywiste podłączenie lub tempo pracy. Gdy wspólna funkcja ma kilka źródeł wywołań, rozwiń wiersz raportu HTML.

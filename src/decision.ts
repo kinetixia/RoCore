@@ -12,6 +12,7 @@ export interface Decision {
   at?: string;
   caller?: string;
   signals?: string[];
+  span?: {source:string; calls:number; meanMs:number; hz:number; totalMs:number};
   alternatives?: { at: string; reason: string }[];
 }
 
@@ -101,19 +102,34 @@ export function decide(scan: Scan, profile?: Profile, delta?: Delta, candidates 
     addSite(f);
     for (const c of f.callers ?? []) addSite({...f,via:c.via,entry:c.entry,context:c.trigger,originSide:c.side});
   }
+  // Only rank exact site matches from this revision. One callback can
+  // contain inclusive child spans, so never add their durations together.
+  const current = sample?.revision && sample.revision===scan.revision && profile?.comparability!=="unknown" && !!sample.conditions;
+  const spans = new Map((current ? sample?.spans ?? [] : []).map(s=>[s.source,s]));
   const ranked = [...groups.values()].map(g=>{
     // A hard scheduler or persistence risk remains visible even when the
     // sampled side was fast. Scores express review order, never saved ms.
     const hard = g.signals.has("busy-loop") || g.signals.has("store");
-    const main = g.sites.find(f=>f.rule==="busy-loop" || f.rule==="store") ?? g.sites[0]!;
+    let main = g.sites.find(f=>f.rule==="busy-loop" || f.rule==="store") ?? g.sites[0]!;
+    let span: Decision["span"];
+    if (spans.size) for (const site of g.sites) {
+      if (!site.via || !site.fn || (site.originSide ?? site.side)!==sample?.side) continue;
+      const match = spans.get(`${site.file}:${site.line} ${site.fn} from ${site.via}`);
+      if (match && (!span || match.totalMs>span.totalMs)) {
+        const {source,calls,meanMs,hz,totalMs}=match;
+        span={source,calls,meanMs,hz,totalMs};
+        if (!hard) main=site;
+      }
+    }
     const side = main.originSide ?? main.side;
     const aligned = side === sample?.side;
     const opposite = !!sample && !aligned && (side==="client" || side==="server");
     const weight = {high:40,medium:22,low:5}[rule(main.rule).severity];
-    const score = weight + (hard ? 160 : 0) + (g.changed ? 55 : 0) +
+    const cost=span ? span.meanMs*span.hz : 0;
+    const score = (cost>0 ? 35 + 60*cost/(cost+10) : 0) + weight + (hard ? 160 : 0) + (g.changed ? 55 : 0) +
       (pressure && aligned ? 70 : 0) + Math.min(g.signals.size-1,4)*6 +
       (g.sites.some(f=>f.context.includes("in iteration")) ? 9 : 0);
-    return { g, main, score, hard, aligned, opposite, at:main.file+":"+main.line };
+    return { g, main, score, span, hard, aligned, opposite, at:main.file+":"+main.line };
   }).sort((a,b)=>b.score-a.score || a.main.file.localeCompare(b.main.file) || a.main.line-b.main.line);
   const best = ranked.find(r=>r.hard || !pressure || r.aligned);
   const timing = sample ? `${sample.side} p95 ${sample.p95} ms against ${sample.budget} ms, ${sample.hitches} hitches. ` : "";
@@ -131,15 +147,16 @@ export function decide(scan: Scan, profile?: Profile, delta?: Delta, candidates 
     next:"Keep the current behavior and collect a representative comparison before another edit.",
     verify:"Check the same route, interactions and worst intervals on the target device.",
   };
-  const {main,g,at} = best;
+  const {main,g,at,span} = best;
   const a = advice(g,main,hitches && best.aligned);
   const basis = best.opposite || (sample && !best.aligned) ? "Independent static risk. " : timing;
   const alternatives = ranked.filter(r=>r!==best).slice(0,2).map(r=>({
     at:r.at,reason:r.opposite ? "Different side from capture" : best.hard && !r.hard ? "Check scheduler or storage risk first" :
       best.g.changed && !r.g.changed ? "No increase against baseline" : "Lower review priority or a tie",
   }));
-  return {action:"inspect",at,caller:main.via,signals:[...g.signals],alternatives,...a,
-    reason:basis+(g.changed ? "The file and rule count increased. " : "")+a.reason};
+  const measurement=span ? `Matched ${span.source} · ${span.calls} calls · ${span.meanMs} ms/call · ${span.hz}/s. Inclusive spans can overlap. ` : "";
+  return {action:"inspect",at,span,caller:main.via,signals:[...g.signals],alternatives,...a,
+    reason:basis+measurement+(main.potential && !span ? "Signal frequency unverified. " : "")+(g.changed ? "The file and rule count increased. " : "")+a.reason};
 }
 
 export function describe(d: Decision, compact = false) {
