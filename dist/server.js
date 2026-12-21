@@ -32,7 +32,7 @@ export const tools = [
     tool("guard", "Check performance changes since an accepted checkpoint. Omit accept for a read-only check.", {
         accept: { type: "boolean", description: "Explicitly replace checkpoint after review" }, embedded,
     }, [], false, (root, a, signal) => guard(root, { accept: a.accept, embedded: a.embedded }, signal)),
-    tool("scan", "Review Luau hot paths and scenes. Optional baseline comparison or timing input.", {
+    tool("scan", "Rank Luau and scene work. Choose a next step from callbacks, optional baseline and timing evidence.", {
         embedded, baseline: str("Compare to a saved name"), domain: str("Filter", domains), mode: str("Detail", ["opus", "sonnet"]),
         offset: int(0, 100000), limit: int(1, 50), severity: str("Gate threshold", severity), ...profile,
     }, [], false, (root, a, signal) => review(root, a, signal)),
@@ -59,15 +59,23 @@ const catalogs = {
 };
 export function createCatalog(adaptive = false) {
     let group = "core";
+    let pinned = false;
     const switcher = tool("tools", "Select this session's tools. review adds baseline/explain, timing adds profile/lab, code adds kit/tune. core restores scan and guard.", {
         group: str("Active group", Object.keys(catalogs)),
     }, ["group"], false, (_, a) => {
         group = a.group;
+        pinned = group !== "core";
         return { text: "RoCore catalog · " + group, data: { group } };
     });
     return {
         adaptive,
         group: () => group,
+        follow(d) {
+            if (!adaptive || pinned || !d)
+                return;
+            group = d.action === "profile" || d.action === "repeat-capture" ? "timing" :
+                d.kit ? "code" : d.action === "inspect" ? "review" : "core";
+        },
         list: () => adaptive ?
             [switcher, ...tools.filter(t => ["rocore_scan", "rocore_guard"].includes(t.name) || catalogs[group].some(n => t.name === "rocore_" + n))] : tools,
     };
@@ -106,7 +114,7 @@ export async function handle(request, root, signal, catalog = createCatalog()) {
         return ok({
             protocolVersion: versions.includes(String(params.protocolVersion)) ? params.protocolVersion : versions[0],
             serverInfo: { name: "rocore", version: VERSION }, capabilities: { tools: { listChanged: catalog.adaptive } },
-            instructions: (catalog.adaptive ? "Call rocore_tools to select review, timing, code or all. " : "") + "Roblox performance. Start with rocore_scan. Static findings are review hints. Only timings measure intervals. Check the same scene after edits."
+            instructions: (catalog.adaptive ? "Scans adapt tools. Use rocore_tools to pin review, timing, code or all. Core resumes automatic choice. " : "") + "Roblox performance. Start with rocore_scan. Static findings are review hints. Only timings measure intervals. Check the same scene after edits."
         });
     if (method === "ping")
         return ok({});
@@ -122,6 +130,10 @@ export async function handle(request, root, signal, catalog = createCatalog()) {
         if (!isObject(args) || !valid(t, args))
             throw new Error("Invalid arguments. Check the tool schema.");
         const result = await t.run(root, args, signal);
+        if (!signal?.aborted && (t.name === "rocore_scan" || t.name === "rocore_guard")) {
+            const data = result.data;
+            catalog.follow(t.name === "rocore_scan" ? data.decision : data.recommendation);
+        }
         return ok({ content: [{ type: "text", text: stripControl(result.text) }] });
     }
     catch (e) {

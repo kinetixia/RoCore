@@ -1,3 +1,4 @@
+import { decide, describe } from "./decision.js";
 import { scan } from "./scan/index.js";
 import { rule, rules } from "./rules.js";
 import { saveBaseline, compare, type Delta } from "./baseline.js";
@@ -57,12 +58,14 @@ export async function review(root: string, opts: Options = {}, signal?: AbortSig
     lines.push("Saved baseline " + opts.save);
   }
   const visible = domain ? findings.filter(f => rule(f.rule).domain === domain) : findings;
+  const decision = decide(scanResult, measured, delta, visible);
+  if (!offset) lines.push(describe(decision,mode === "sonnet"));
   const selected = visible.slice(offset, offset+limit);
   const explained = new Set<string>();
   for (const f of selected) {
     const g = rule(f.rule);
     lines.push(`- ${g.severity} ${f.rule} · ${f.file}:${f.line} · ${f.context}${f.via ? " via " + f.via : ""}`);
-    if (mode === "opus" && !explained.has(f.rule)) lines.push("  " + g.change);
+    if (mode === "opus" && !explained.has(f.rule) && (!decision.signals?.includes(f.rule) || offset > 0)) lines.push("  " + g.change);
     explained.add(f.rule);
   }
   if (offset+limit < visible.length) lines.push("Next offset " + (offset+limit) + " of " + visible.length);
@@ -70,8 +73,8 @@ export async function review(root: string, opts: Options = {}, signal?: AbortSig
   lines.push("Static hints require verification. Use explain for fixes. No game code executed.");
   if (measured) lines.push(profileText(measured));
   signal?.throwIfAborted();
-  const report = opts.report ? await saveReport(root, render(scanResult, delta, measured)) : undefined;
+  const report = opts.report ? await saveReport(root, render(scanResult, delta, measured, undefined, decision)) : undefined;
   if (report) lines.push("Saved " + report);
   const gate = { decision: hold ? "HOLD" : "CLEAR", threshold: severity[cutoff], blocking, timingOver: over ?? null, regressionOver: measured?.regression?.exceeded ?? null };
-  return { text: lines.join("\n"), data: { ...scanResult, counts, gate, delta, profile: measured, report, saved: opts.save }, hold };
+  return { text: lines.join("\n"), data: { ...scanResult, decision, counts, gate, delta, profile: measured, report, saved: opts.save }, hold };
 }

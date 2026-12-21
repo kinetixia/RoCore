@@ -5,7 +5,7 @@ import { readFileNoFollow, resolveInside } from "../util/fsSafe.js";
 import { hash as sha256 } from "../util/workspace.js";
 const required = ["package.json", "LICENSE", ".claude-plugin/plugin.json", ".claude-plugin/marketplace.json",
     "dist/cli.js", "dist/server.js", "dist/types.js", "skills/optimize/SKILL.md", "dist/hook.js", "dist/updates/manager.js", "dist/updates/manifest.js",
-    "kit/Cadence.luau", "kit/FrameQueue.luau", "kit/Pool.luau", "kit/Scope.luau", "kit/TagIndex.luau", "kit/LatestQueue.luau", "kit/DistanceBands.luau"];
+    "kit/FrameBudget.luau", "kit/Cadence.luau", "kit/FrameQueue.luau", "kit/Pool.luau", "kit/Scope.luau", "kit/TagIndex.luau", "kit/LatestQueue.luau", "kit/DistanceBands.luau"];
 export const manifestLimit = 100_000;
 const maxFile = 1_000_000;
 const maxTotal = 8_000_000;

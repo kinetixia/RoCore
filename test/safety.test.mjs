@@ -99,7 +99,8 @@ test("kit export does not clobber files or leak into scans",async t=>{
   const root=await makeRoot(t);
   const abs=await put(root,".rocore/kit/Scope.luau","owner");
   const {data}=await kit(undefined,root);
-  assert.equal(Object.keys(data).length,7);
+  assert.equal(Object.keys(data).length,8);
+  assert.equal(data.FrameBudget,"exported");
   assert.match(data.Scope,/skipped/);
   assert.equal(await fs.readFile(abs,"utf8"),"owner");
   assert.equal((await review(root)).data.scripts,0);

@@ -47,7 +47,8 @@ test("manifest exactly covers launchers, tools, modules and skills",async()=>{
   const m=await getIndex();
   assert.equal(m.version,VERSION);
   await verifyRelease(".",m);
-  assert.equal(m.files.filter(f=>f.path.endsWith(".luau")).length,7);
+  assert.equal(m.files.filter(f=>f.path.endsWith(".luau")).length,8);
+  assert.throws(()=>parseManifest(Buffer.from(JSON.stringify({...m,files:m.files.filter(f=>f.path!=="kit/FrameBudget.luau")}))));
   assert.equal(m.files.filter(f=>f.path.endsWith("SKILL.md")).length,10);
   assert.ok(m.files.every(f=>!/^(examples|src|test|node_modules|\.rocore)\//.test(f.path)));
   assert.equal(releaseId(m),releaseId(JSON.parse(JSON.stringify(m))));

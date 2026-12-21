@@ -1,6 +1,34 @@
 # Integrating the Luau kit
 
-Run `kit --export` through the [CLI](../README.md) to stage all seven modules in `.rocore/kit/`. Existing copies are skipped. Review and copy the ones you need into a mapped directory, for example `src/shared`. The following snippets assume that directory becomes `ReplicatedStorage.Shared`. Give each resource an owner and test shutdown and repeated creation.
+Run `kit --export` through the [CLI](../README.md) to stage all eight modules in `.rocore/kit/`. Existing copies are skipped. Review and copy the ones you need into a mapped directory, for example `src/shared`. The following snippets assume that directory becomes `ReplicatedStorage.Shared`. Give each resource an owner and test shutdown and repeated creation.
+
+## FrameBudget and FrameQueue
+
+Connect a single owner to Heartbeat. The following example permits at most 2 ms and 6 jobs per step at a target of 60 Hz. A soft backlog threshold of 36 jobs lets the queue reclaim its original time allowance when work accumulates. Choose the threshold from the delay your feature can tolerate. Omit the fourth argument if smoothness matters more than draining the backlog.
+
+```luau
+local shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local queue = require(shared.FrameQueue).new(96)
+local budget = require(shared.FrameBudget).new(60, 2, 6, 36)
+local connection = game:GetService("RunService").Heartbeat:Connect(function(dt)
+    local completed, errors, remaining = budget:step(queue, dt)
+    -- Track failures, backlog and the age of the oldest queued effect.
+end)
+
+local function enqueue(effect)
+    return queue:push(effect) -- false means full or closed
+end
+
+local function destroy()
+    connection:Disconnect()
+    queue:destroy()
+end
+return {enqueue = enqueue, destroy = destroy}
+```
+
+Jobs must be short and non-yielding. A time check between jobs cannot interrupt one slow callback. The controller halves its allowance after a slow interval or job overrun and recovers in small steps after eight stable samples. It estimates cost per job with fast increases and slow decay. Under severe pressure it gives one progress opportunity every fourth frame unless the optional backlog threshold requests earlier work. Queue capacity and job limits remain in force. If input outpaces processing, respond to a failed push. Coalesce obsolete visual changes with LatestQueue when appropriate.
+
+Keep simulation, hit checks, input, transactions and saves independent of this queue. Replay the same route with a fixed budget and compare p95, hitches, dropped jobs, oldest job age and final visual state. `npm run bench:budget` runs a synthetic replay with a standalone Luau interpreter.
 
 ## Cadence, Scope and TagIndex
 

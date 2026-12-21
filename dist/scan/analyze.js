@@ -249,14 +249,14 @@ export function auditScripts(scripts, instances) {
             location.set(s, name);
     const edges = new Map();
     const hits = new Set();
-    function emit(s, id, line, context, via) {
+    function emit(s, id, line, context, via, visit) {
         const key = JSON.stringify([s.file, line, id]);
         if (hits.has(key))
             return;
         if (hits.size >= 30000)
             throw new Error("Too many findings. Narrow the project with .rocoreignore.");
         hits.add(key);
-        result.push({ file: s.file, side: s.side, rule: id, line, context, via });
+        result.push({ file: s.file, side: s.side, rule: id, line, context, via, ...(visit ? { entry: visit.entry, originSide: visit.originSide } : {}) });
     }
     for (const s of scripts) {
         const names = new Map();
@@ -308,6 +308,7 @@ export function auditScripts(scripts, instances) {
             return { s, u };
     }
     const queue = [];
+    let entry = 0;
     const reached = new Map();
     const schedule = (v) => {
         const flag = v.batch ? 2 : 1;
@@ -321,12 +322,12 @@ export function auditScripts(scripts, instances) {
             const loop = u.kind === "while" || u.kind === "repeat";
             const fast = loop && ((u.wait !== undefined && u.wait < 0.1) || (u.unbounded && !u.exit && u.wait === undefined));
             if (u.trigger || fast)
-                schedule({ s, u, origin: s.file, line: u.line, trigger: u.trigger ?? "fast loop", batch: false });
+                schedule({ entry: ++entry, originSide: s.side, s, u, origin: s.file, line: u.line, trigger: u.trigger ?? "fast loop", batch: false });
         }
         for (const h of s.handlers) {
             const target = resolve(s, h);
             if (target)
-                schedule({ ...target, origin: s.file, line: h.line, trigger: h.trigger, batch: false });
+                schedule({ entry: ++entry, originSide: s.side, ...target, origin: s.file, line: h.line, trigger: h.trigger, batch: false });
         }
     }
     for (const v of queue) {
@@ -335,7 +336,7 @@ export function auditScripts(scripts, instances) {
         for (const site of u.sites) {
             if (site.id === "preload-all" || site.id === "legacy-wait" || (site.batch && !v.batch))
                 continue;
-            emit(s, site.id, site.line, v.trigger + (v.batch ? " in iteration" : ""), via);
+            emit(s, site.id, site.line, v.trigger + (v.batch ? " in iteration" : ""), via, v);
         }
         for (const child of edges.get(u) ?? [])
             schedule({ ...v, u: child, batch: v.batch || child.kind === "for" });

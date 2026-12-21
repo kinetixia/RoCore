@@ -113,7 +113,7 @@ function runTable(l: Lab) {
   <code>${Object.entries(l.limits).map(([k,v])=>esc(k)+" "+v).join(" · ")}</code>
   ${rows.join("")}<p>Each pair has the same weight. Check route, device, graphics and player count separately. A short memory change cannot establish a leak.</p></section>`;
 }
-export function render(scan?: Scan, delta?: Delta, profile?: Profile, lab?: Lab) {
+export function render(scan?: Scan, delta?: Delta, profile?: Profile, lab?: Lab, decision?: import("./decision.js").Decision) {
   const digest = createHash("sha256").update(script).digest("base64");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${digest}'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
@@ -132,7 +132,7 @@ input,select,button{background:#132431;color:#fff;border:1px solid #37505f;borde
 @media(max-width:700px){.numbers{grid-template-columns:1fr 1fr}.stat{padding:12px}summary{display:grid;grid-template-columns:1fr auto}summary div{grid-column:1/-1;grid-row:2}.filters input{flex-basis:100%}select{flex:1;min-width:0}h3{display:block}h3 span{display:block}}
 </style></head><body><main><nav><strong><i></i>RoCore</strong><span>LOCAL REPORT &nbsp; / &nbsp; v${VERSION}</span></nav>
 <h1>${lab ? "Playtest comparison" : scan ? "Performance review" : "Frame timing"}</h1>
-${lab ? runTable(lab) : ""}${profile ? timing(profile) : ""}${scan ? findings(scan, delta) : ""}
+${lab ? runTable(lab) : ""}${profile ? timing(profile) : ""}${decision ? `<section><h2>Next step · ${esc(decision.action)}</h2><code>${esc(decision.at ?? "")}</code><p>${esc(decision.reason)}</p><p>${esc(decision.next)}</p><p>Check · ${esc(decision.verify)}</p></section>` : ""}${scan ? findings(scan, delta) : ""}
 <footer>RoCore · Kinetixia &nbsp; / &nbsp; Offline report · No game scripts or raw recordings embedded.</footer>
 </main><script>${script}</script></body></html>`;
 }

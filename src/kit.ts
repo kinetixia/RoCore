@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { folder } from "./util/workspace.js";
 import { readFileNoFollow } from "./util/fsSafe.js";
 const guides = {
+  FrameBudget: "Adapt a FrameQueue to measured intervals and job cost. Use only for short optional jobs that can wait.",
   Cadence: "Coalesce cosmetic updates. Connect one Heartbeat to timer:step(dt). Keep gameplay timing independent.",
   FrameQueue: "Bound short non-yielding jobs per step. Check push returns, queue depth and worst-case latency.",
   LatestQueue: "Combine disposable changes by key. Bound the number of keys flushed each step and handle capacity limits.",

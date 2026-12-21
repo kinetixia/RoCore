@@ -4,6 +4,14 @@
 
 [Po polsku](docs/START-PL.md) · [Benchmarks](BENCHMARKS.md) · [Luau kit](docs/kit.md) · [Timing guide](docs/timing.md) · [Updates](docs/updates.md) · [Privacy](PRIVACY.md)
 
+## Adaptive review in 0.3.0
+
+`/rocore:optimize` now chooses a next step from the callback, other work on that path, changes since a baseline and any supplied timing sample. Related signals can change the advice. A full-tree search that also sorts candidates suggests checking membership first. A search paired with a remote protects event ordering before changing the send rate. A slow client capture with only server findings calls for a client timeline. A healthy sample can lead to keeping the current behavior.
+
+CLI JSON includes `decision` with the reasoning, source, check and other candidates. Review priority cannot establish frame cost. Shared code is attributed to the first traced caller. A partial scan or mismatched comparison needs better evidence before edits. In `ROCORE_TOOLS=auto` the session adapts the available tools after scans and Guard checks. Use `rocore_tools` to pin a group and choose `core` to resume automatic selection.
+
+The optional [FrameBudget controller](docs/kit.md) adjusts short cosmetic jobs with a recovery window and a configurable backlog threshold. Installing RoCore alone does not change your game's frame rate.
+
 ## Frequency checks in 0.2.1
 
 The scan recognizes short numeric local intervals, literal frame signals such as `RunService["Heartbeat"]` and simple aliases of `workspace.GetDescendants`. An inline Heartbeat callback can accumulate its delta, skip work until a threshold and reset a local clock. A recognized gate limits only the guarded work. Other forms can still need manual review. A dynamic wait produces a frequency note in the review and Guard output.
@@ -15,7 +23,7 @@ These are static hints. Measure the same scene under matched conditions to asses
 - **Check edits automatically.** During `/rocore:optimize` a scoped local hook checks supported Claude edits. `/rocore:guard` compares the project with a persistent reference and shows newly affected call sites.
 - **Review Studio exports.** Opt in to embedded Luau analysis with `--embedded`. The 39 rules now cover repeated NPC path calculation, HTTP, animation loading, terrain sampling, text measurement, translucent surfaces and more.
 - **Compare playtests.** `/rocore:lab` compares 3–12 matched pairs. Review each run, its timing budget and any hitches hidden by the overall median.
-- **Control visual update rates.** DistanceBands and LatestQueue join the [seven-module Luau kit](docs/kit.md).
+- **Control visual update rates.** DistanceBands and LatestQueue join the [Luau kit](docs/kit.md).
 - **Choose your footprint.** Optional adaptive MCP tools and opt-in standalone updates from `main`. Keep local-only operation with `ROCORE_OFFLINE=1`.
 
 ## Start with a question

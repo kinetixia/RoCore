@@ -1,0 +1,42 @@
+{
+  "steady": {
+    "fixed": {
+      "completed": 1800,
+      "overBudget": 0,
+      "peakPending": 0,
+      "maxAgeFrames": 0
+    },
+    "adaptive": {
+      "completed": 1800,
+      "overBudget": 0,
+      "peakPending": 2,
+      "maxAgeFrames": 1
+    },
+    "bounded": {
+      "completed": 1800,
+      "overBudget": 0,
+      "peakPending": 2,
+      "maxAgeFrames": 1
+    }
+  },
+  "burst": {
+    "fixed": {
+      "completed": 1800,
+      "overBudget": 120,
+      "peakPending": 0,
+      "maxAgeFrames": 0
+    },
+    "adaptive": {
+      "completed": 1800,
+      "overBudget": 2,
+      "peakPending": 276,
+      "maxAgeFrames": 92
+    },
+    "bounded": {
+      "completed": 1800,
+      "overBudget": 102,
+      "peakPending": 36,
+      "maxAgeFrames": 12
+    }
+  }
+}

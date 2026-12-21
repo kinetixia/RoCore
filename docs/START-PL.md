@@ -25,6 +25,12 @@ Uruchom `/rocore:baseline przed`, wprowadź zmianę i użyj `/rocore:compare prz
 Pełny raport zapiszesz poleceniem `node "/ścieżka/do/RoCore/dist/cli.js" scan --report`. Otwórz `.rocore/reports/latest.html` w katalogu gry. Raport działa offline.
 
 Jeżeli masz też PlayerMind, możesz osobno sprawdzić, czy po optymalizacji gracz nadal widzi właściwy cel i może ukończyć zadanie. Obie wtyczki działają niezależnie.
+## Jak RoCore wybiera następny krok od wersji 0.3.0
+
+Skan łączy operacje wykonywane przez ten sam callback. Uwzględnia zmiany względem zapisanej wersji i stronę pomiaru. Jeśli problem występuje na kliencie, a w kodzie widać tylko ryzyko po stronie serwera, narzędzie poprosi o pomiar klienta. Wynik zawiera powód i sposób weryfikacji. W trybie `ROCORE_TOOLS=auto` zestaw narzędzi dopasowuje się po skanie. Wybór grupy ręcznie ma pierwszeństwo, aż do powrotu do `core`.
+
+`FrameBudget` działa po podłączeniu do kolejki `FrameQueue`. Jest przeznaczony do drobnych efektów, które mogą poczekać. Reaguje na czas klatki i koszt zadań. Próg zaległości pozwala skrócić oczekiwanie kosztem większej pracy w obciążonych klatkach. Przykład znajduje się w [instrukcji](kit.md).
+
 ## Nowości w 0.2.0
 
 - **Po każdej edycji** w aktywnym `/rocore:optimize` wtyczka może sprawdzić zmiany zapisane przez narzędzia edycji Claude Code. Samo sprawdzenie nie zmienia kodu. Wyłączysz je przez `ROCORE_GUARD=off`.

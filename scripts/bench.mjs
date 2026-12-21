@@ -89,7 +89,12 @@ try {
   await put(large,changed.rel,changed.source);
   const catalog=await handle({jsonrpc:"2.0",id:1,method:"tools/list"},large);
   const tools=estimate(JSON.stringify(catalog.result));
-  const compact=await handle({jsonrpc:"2.0",id:2,method:"tools/list"},large,undefined,createCatalog(true));
+  const adaptive=createCatalog(true);
+  const compact=await handle({jsonrpc:"2.0",id:2,method:"tools/list"},large,undefined,adaptive);
+  const response=await handle({jsonrpc:"2.0",id:3,method:"tools/call",params:{name:"rocore_scan",arguments:{}}},large,undefined,adaptive);
+  assert.ok(!response.result.isError);
+  const next=await handle({jsonrpc:"2.0",id:4,method:"tools/list"},large,undefined,adaptive);
+  const refresh=adaptive.group()==="core"?0:estimate(JSON.stringify(next.result));
   const autoTools=estimate(JSON.stringify(compact.result));
   const skill=estimate(await readFile("skills/optimize/SKILL.md","utf8"));
   const views={};
@@ -99,7 +104,8 @@ try {
     const all=estimate(chunks.join("\n"));
     views[mode]={firstPage:estimate(chunks[0]),allPages:all,pages:chunks.length,
       withCatalogSkillAndAllFlaggedFiles:all+tools+skill+estimate(full(known)),
-      withAutoSkillAndAllFlaggedFiles:all+autoTools+skill+estimate(full(known))};
+      withAutoSkillAndAllFlaggedFiles:all+autoTools+skill+estimate(full(known)),
+      withAutoAndFullRefresh:all+autoTools+refresh+skill+estimate(full(known))};
   }
   const island=join(root,"island");
   await cp("examples/island",island,{recursive:true});
@@ -127,7 +133,7 @@ try {
     const module=async p=>import(pathToFileURL(resolve(process.argv[2],"dist",p)).href);
     const old=await module("ops.js"), parse=await module("scan/index.js");
     const reference=await module("types.js");
-    assert.ok(["0.1.0","0.2.0"].includes(reference.VERSION));
+    assert.ok(["0.1.0","0.2.0","0.2.1"].includes(reference.VERSION));
     const timings={};
     for (const [mode,reset] of [["uncached",true],["cached",false]]) {
       const pairs={current:[],prior:[]};
@@ -153,11 +159,11 @@ try {
     timings:{uncached,cached},guardTokens,expanded,previous,
     estimates:{method:"ceil(characters / 4), no tokenizer or billing data",
       noPlugin:{allFiles:estimate(full(files)),keywordFiles:estimate(full(matches)),keywordLines:estimate(lines.join("\n"))},
-      plugin:{tools,autoTools,skill,flaggedFiles:estimate(full(known)),...views}},
+      plugin:{tools,autoTools,refresh,group:adaptive.group(),skill,flaggedFiles:estimate(full(known)),...views}},
     radar:{before:before.data.counts,after:after.data.counts,delta:after.data.delta}
   };
   const json=JSON.stringify(data,null,2)+"\n";
-  await writeFile("bench/local-021.json",json);
+  await writeFile("bench/local-030.json",json);
   process.stdout.write(json);
 } finally {
   await rm(root,{recursive:true,force:true});

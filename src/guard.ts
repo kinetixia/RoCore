@@ -1,3 +1,4 @@
+import { decide, describe } from "./decision.js";
 import * as path from "node:path";
 import { scan } from "./scan/index.js";
 import { readJson, writeJsonAtomic } from "./util/fsSafe.js";
@@ -68,18 +69,20 @@ export async function guard(root:string, opts:{accept?:boolean; embedded?:boolea
   const absent = complete && prior ? [...counts.values()].reduce((a,b)=>a+b,0) : null;
   const high = added.filter(f=>rule(f.rule).severity==="high").length;
   const hold = !complete || high>0;
+  const decision = decide({...review,partial:!complete},undefined,undefined,added);
   const lines=[
     `Guard ${hold?"HOLD":"CLEAR"} · ${high} high / ${added.length} ${prior?"new":"current"} · ${files.length} files`,
     prior ? `${touched.length} added or edited · ${complete?deleted.length:"unknown"} deleted · ${absent??"unknown"} findings gone`
       : "No checkpoint. Review current findings before running guard --accept.",
     ...(changedScope?["Ignore rules or embedded coverage changed. Review scope before accepting."]:[]),
+    ...(added.length || !complete || review.frequencyNotes?.length ? [describe(decision,true)] : []),
     ...review.warnings.slice(0,2),
     ...(review.frequencyNotes ?? []).slice(0,2),
     ...added.slice(0,5).map(f=>`- ${f.rule} · ${f.file}:${f.line} · ${f.context}${f.via?" via "+f.via:""}`),
   ];
   if (added.length>5) lines.push("Use guard --json for all locations.");
   return {hold,text:lines.join("\n"),data:{
-    decision:hold?"HOLD":"CLEAR",hasReference:!!prior,embedded,partial:review.partial,changedScope,
+    decision:hold?"HOLD":"CLEAR",recommendation:decision,hasReference:!!prior,embedded,partial:review.partial,changedScope,
     touched:prior?touched:null,deleted:prior && complete?deleted:null,added,high,absent,warnings:review.warnings,frequencyNotes:review.frequencyNotes,
   }};
 }

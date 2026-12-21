@@ -1,5 +1,11 @@
 # Changes
 
+## 0.3.0
+
+- Choose an investigation using callback identity, caller side, co-occurring work, baseline increases and captures. Surface a check and alternatives in CLI JSON, with a compact recommendation in MCP, Guard and the local report.
+- Adapt optional MCP catalogs to the selected next step while preserving explicit group choices.
+- Add FrameBudget for bounded cosmetic queues, Luau replay tests and a reproducible latency trade-off benchmark.
+
 ## 0.2.1
 
 - Recognize stable local intervals, literal indexed frame signals and direct aliases of `workspace.GetDescendants`. Dynamic waits have a separate frequency note.

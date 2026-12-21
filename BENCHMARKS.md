@@ -1,4 +1,37 @@
-# RoCore 0.2.0 · Local benchmarks
+# Local benchmarks
+
+## 0.3.0 adaptive review
+
+[Raw review data](bench/local-030.json) · [Queue replay](bench/budget-030.json)
+
+On Linux x64 and Node 24.22.3, the generator produced 1,000 scripts with 20 frame-driven and 80 one-off traversals. Both releases identified the same 20 sites. Nine paired rounds alternated 0.2.1 and 0.3.0. Empty-cache medians were 233.54 and 232.82 ms. Cached medians were 111.63 and 76.50 ms. Elapsed time fluctuated across runs. These are local scan costs and do not establish an FPS improvement.
+
+| Estimated text input | Opus | Sonnet |
+|---|---:|---:|
+| Read all files without RoCore | 264,954 | 264,954 |
+| Read 100 keyword-matched files | 28,593 | 28,593 |
+| Matched lines and paths only | 1,725 | 1,725 |
+| 0.2.1 initial adaptive catalog, skill, all pages and flagged files | 8,011 | 8,031 |
+| 0.3.0 equivalent initial view | 8,152 | 8,178 |
+| 0.3.0 including a complete adaptive catalog refresh | 8,982 | 9,008 |
+
+The estimate uses characters divided by four. A line search alone requires separate caller inspection. The refresh row includes a second tool list after selection of the code group. Hosts can defer or cache tool descriptions. No model or billing API was used.
+
+### FrameBudget trade-off
+
+The standalone Luau replay submits three optional jobs per interval for 600 intervals. Each job costs a modeled 0.3 ms. Processing is capped at six jobs and 2 ms. The background workload rises from 12 to 17.2 ms during 120 intervals. The threshold is 17.5 ms, matching the 60 Hz target with 5% tolerance. All strategies finish 1,800 jobs.
+
+| Policy | Intervals above threshold | Peak backlog | Oldest completed job in frames |
+|---|---:|---:|---:|
+| Fixed | 120 | 0 | 0 |
+| Adaptive | 2 | 276 | 92 |
+| Adaptive with a soft threshold of 36 jobs | 102 | 36 | 12 |
+
+Under steady load all three stayed within budget. The adaptive policies delayed the oldest job by one frame during startup. The burst test uses an unbounded synthetic backlog to expose latency. A real queue can fill up and reject jobs. Choose capacity, overflow handling and a latency target for the feature. Never infer device performance from this replay.
+
+Run `node scripts/bench.mjs <built-0.2.1-directory>` and `npm run bench:budget`. The latter requires a local Luau CLI or `LUAU_BIN`.
+
+## RoCore 0.2.0 · Local benchmarks
 
 [Project measurements](bench/local-020.json) · [Luau measurements](bench/kit-020.json) · [Reproduction scripts](scripts/)
 

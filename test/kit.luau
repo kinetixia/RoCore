@@ -205,3 +205,41 @@ do
     fails(function() DistanceBands.new(5,6,2,10,0) end)
 end
 print("PASS · LatestQueue and DistanceBands")
+do
+    local budget = FrameBudget.new(60, 2, 6)
+    fails(function() FrameBudget.new(0, 1, 1) end)
+    fails(function() FrameBudget.new(60, 10, 1) end)
+    fails(function() budget:limits(0/0) end)
+    fails(function() budget:limits(0.01, -1, 1) end)
+    local ms, jobs = budget:limits(1/60, 0.5, 2)
+    assert(ms == 1 and jobs == 4)
+    for i=1,7 do ms, jobs = budget:limits(1/60, 0.5, 2) end
+    assert(ms > 1 and jobs <= 6)
+    local reduced = budget:limits(1/45, 0.5, 2)
+    assert(reduced == ms / 2)
+    for i=1,200 do ms, jobs = budget:limits(1/60, 0.01, 1) end
+    assert(ms == 2 and jobs == 6)
+    assert(budget:limits(1/60, 8, 1) == 0)
+    local q = FrameQueue.new(4)
+    local order = ""
+    for i=1,4 do assert(q:push(function() order ..= tostring(i) end)) end
+    local bounded = FrameBudget.new(60, 2, 6, 12)
+    local limit, cap = bounded:limits(1/30, 0.6, 2, 15)
+    assert(limit == 2 and cap == 3)
+    limit, cap = bounded:limits(1/30, 0.6, 2, 100)
+    assert(limit == 2 and cap == 6)
+    for i=1,128 do bounded:limits(1/60,0.9,3,15) end
+    assert(bounded.budget == 2, "backlog drain must not prevent recovery")
+    fails(function() bounded:limits(1/60, 1, 1, -1) end)
+    fails(function() FrameBudget.new(60, 2, 6, -1) end)
+    local slow = FrameBudget.new(60, 1, 4)
+    for i=1,16 do
+        local count, errors, left = slow:step(q, 1/24)
+        assert(count == (if i%4 == 0 then 1 else 0))
+        assert(errors == 0 and left == 4 - math.floor(i/4))
+    end
+    assert(order == "1234")
+    q:destroy()
+    assert(slow:step(q, 1/60) == 0)
+    print("PASS · FrameBudget recovery, bounds, overload progress and FIFO order")
+end
