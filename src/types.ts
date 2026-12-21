@@ -1,4 +1,4 @@
-export const VERSION = "0.2.0";
+export const VERSION = "0.2.1";
 export const severity = ["high", "medium", "low"] as const;
 export type Severity = typeof severity[number];
 export const domains = ["cpu", "memory", "network", "physics", "render", "storage", "ui"] as const;
@@ -35,6 +35,7 @@ export interface Scan {
   reused: number;
   partial: boolean;
   warnings: string[];
+  frequencyNotes?: string[];
   mapped: number;
   scenes: Scene[];
   findings: Finding[];

@@ -1,6 +1,6 @@
+import { localFacts, properties, signal } from "./patterns.js";
 import { tokenize } from "./lexer.js";
 import { label } from "../util/workspace.js";
-const signal = /^(Heartbeat|RenderStepped|PreRender|PreSimulation|PostSimulation|Stepped|PreAnimation|FixedHeartbeat)$/;
 const tickCalls = new Map(Object.entries({
     ComputeAsync: "path-solve", CreatePath: "path-create", LoadAnimation: "animation-load", ClearAllChildren: "descendants-clear",
     GetTextSize: "text-measure", GetTextBoundsAsync: "text-measure", JSONEncode: "json", JSONDecode: "json",
@@ -19,8 +19,9 @@ function scope(kind, line, parent) {
     return { kind, line, parent, calls: [], sites: [] };
 }
 export function parseScript(file, side, source) {
-    const tokens = tokenize(source);
-    if (tokens.length > 200000)
+    const raw = tokenize(source);
+    const tokens = source.includes("[") ? properties(raw) : raw;
+    if (raw.length > 200000)
         throw new Error("Too many tokens");
     const val = (i) => tokens[i]?.type === "string" ? "<string>" : tokens[i]?.value ?? "";
     const identifier = (i) => tokens[i]?.type === "name";
@@ -30,7 +31,11 @@ export function parseScript(file, side, source) {
     const scopes = [unit];
     const handlers = [];
     const services = new Map();
-    const signals = new Map();
+    // Files without waits, event aliases or method references do not
+    // need the extra binding pass. Test decoded tokens for escaped keys.
+    const locals = tokens.some((t, i) => t.type === "name" && (t.value === "wait" || t.value === "Wait" ||
+        (val(i - 1) === "." && (t.value === "GetDescendants" || signal.test(t.value))))) ? localFacts(tokens, val) : undefined;
+    const unknownWaits = [];
     const bindings = new Map();
     const ambiguous = new Set();
     const triggerAt = new Map();
@@ -79,8 +84,7 @@ export function parseScript(file, side, source) {
             const rhs = val(i + 3);
             if (rhs === "game" && val(i + 5) === "GetService" && stringAt(i + 7))
                 services.set(next, stringAt(i + 7));
-            if (val(i + 4) === "." && signal.test(val(i + 5)))
-                signals.set(next, val(i + 5));
+            locals?.declare(i, blocks.length);
             if (rhs === "require" && val(i + 4) === "(") {
                 const path = pathAt(i + 5);
                 if (bindings.has(next))
@@ -99,6 +103,8 @@ export function parseScript(file, side, source) {
                 fn.name = val(i - 3) === "." ? val(i - 4) + "." + val(i - 2) : val(i - 2);
             }
             fn.trigger = triggerAt.get(i);
+            if (fn.trigger === "Heartbeat" && next === "(" && identifier(i + 2))
+                fn.delta = val(i + 2);
             enter(v, fn);
             continue;
         }
@@ -116,11 +122,19 @@ export function parseScript(file, side, source) {
             if (nested || ["=", "return", "(", ",", "{", "and", "or", "+=", "-=", "..="].includes(prev)) {
                 expressions.set(depth, (expressions.get(depth) ?? 0) + 1);
             }
-            else
-                enter("if");
+            else {
+                const gate = unit.delta && blockAtToken?.type === "function" ? locals?.gate(i, unit.delta, depth) : undefined;
+                enter("if", gate === "branch" ? scope("function", t.line) : undefined);
+                blocks.at(-1).gate = gate;
+            }
         }
         if (prev === "else" && expressions.get(blocks.length))
             expressions.set(blocks.length, expressions.get(blocks.length) - 1);
+        if ((v === "else" || v === "elseif") && blockAtToken?.type === "if" && !expressions.get(blocks.length)) {
+            locals?.exit(blocks.length);
+            if (blockAtToken.gate === "branch")
+                unit = blockAtToken.previous;
+        }
         if (v === "do") {
             if (blocks.at(-1)?.pending)
                 blocks.at(-1).pending = false;
@@ -128,6 +142,7 @@ export function parseScript(file, side, source) {
                 enter("do");
         }
         else if (v === "end" || v === "until") {
+            locals?.exit(blocks.length);
             const block = blocks.pop();
             if (!block || (block.type === "repeat") !== (v === "until"))
                 incomplete = true;
@@ -135,6 +150,12 @@ export function parseScript(file, side, source) {
                 unit.unbounded = true;
             if (block)
                 unit = block.previous;
+            if (block?.gate === "tail") {
+                if (scopes.length >= 12000)
+                    throw new Error("Scope limit");
+                unit = scope("function", t.line);
+                scopes.push(unit);
+            }
         }
         if (v === "break" || v === "return" || (v === "error" && next === "("))
             unit.exit = true;
@@ -145,9 +166,10 @@ export function parseScript(file, side, source) {
             continue;
         const owner = val(i - 2);
         if (v === "wait" && (prev !== "." || owner === "task") || v === "Wait" && prev === ":") {
-            const n = val(i + 2) === ")" ? 0 : Number(val(i + 2));
-            const delay = v === "Wait" && !signal.test(owner) && !signals.has(owner) ? Infinity :
-                Number.isFinite(n) ? n : Infinity;
+            const n = val(i + 2) === ")" ? 0 : val(i + 3) === ")" ? locals?.period(i + 2) : undefined;
+            const delay = v === "Wait" && !signal.test(owner) && !locals?.lookup(owner)?.event ? Infinity : n ?? Infinity;
+            if (delay === Infinity && ["while", "repeat"].includes(unit.kind) && unknownWaits.length < 8)
+                unknownWaits.push(t.line);
             unit.wait = Math.max(unit.wait ?? 0, delay);
         }
         if (prev === ":") {
@@ -165,7 +187,7 @@ export function parseScript(file, side, source) {
                             count++;
                     }
                 }
-                const trigger = v === "BindToRenderStep" ? v : signals.get(owner) ?? (signal.test(owner) ? owner : "");
+                const trigger = v === "BindToRenderStep" ? v : locals?.lookup(owner)?.event ?? (signal.test(owner) ? owner : "");
                 if (trigger && val(start) === "function")
                     triggerAt.set(start, trigger);
                 else if (trigger && identifier(start))
@@ -199,6 +221,9 @@ export function parseScript(file, side, source) {
                 add("sort");
         }
         if (![".", ":"].includes(prev)) {
+            const local = locals?.lookup(v);
+            if (local?.method && val(i + 2) === local.receiver && val(i + 3) === ")")
+                add(tickCalls.get(local.method));
             if (["print", "warn"].includes(v))
                 add("output");
             if (["wait", "spawn", "delay"].includes(v))
@@ -213,7 +238,7 @@ export function parseScript(file, side, source) {
     }
     for (const name of ambiguous)
         bindings.delete(name);
-    return { file, side, scopes, handlers, bindings, tokens: tokens.length, incomplete: incomplete || !!blocks.length };
+    return { file, side, scopes, handlers, bindings, unknownWaits, tokens: raw.length, incomplete: incomplete || !!blocks.length };
 }
 export function auditScripts(scripts, instances) {
     const result = [];

@@ -43,6 +43,7 @@ export async function review(root, opts = {}, signal) {
     const lines = [
         `RoCore · ${scripts} scripts / ${scenes.length} scenes · ${counts.high} high, ${counts.medium} medium, ${counts.low} low`,
         `Gate ${hold ? "HOLD" : "CLEAR"} · ${blocking} ${delta ? "new " : ""}findings at ${severity[cutoff]} or above${partial ? " · INCOMPLETE" : ""}${over ? " · p95 above target" : ""}${measured?.warning ? " · incompatible captures" : ""}${measured?.regression?.exceeded ? " · p95 regression" : ""}`,
+        ...(scanResult.frequencyNotes ?? []).slice(0, 3),
         ...warnings.slice(0, 3).map(s => "- " + s),
     ];
     if (delta) {

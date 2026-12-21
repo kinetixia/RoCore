@@ -4,6 +4,12 @@
 
 [Po polsku](docs/START-PL.md) · [Benchmarks](BENCHMARKS.md) · [Luau kit](docs/kit.md) · [Timing guide](docs/timing.md) · [Updates](docs/updates.md) · [Privacy](PRIVACY.md)
 
+## Frequency checks in 0.2.1
+
+The scan recognizes short numeric local intervals, literal frame signals such as `RunService["Heartbeat"]` and simple aliases of `workspace.GetDescendants`. An inline Heartbeat callback can accumulate its delta, skip work until a threshold and reset a local clock. A recognized gate limits only the guarded work. Other forms can still need manual review. A dynamic wait produces a frequency note in the review and Guard output.
+
+These are static hints. Measure the same scene under matched conditions to assess frame time. Review older checkpoints before accepting a new Guard or baseline reference for this rule set.
+
 ## New in 0.2.0
 
 - **Check edits automatically.** During `/rocore:optimize` a scoped local hook checks supported Claude edits. `/rocore:guard` compares the project with a persistent reference and shows newly affected call sites.

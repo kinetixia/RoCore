@@ -216,6 +216,11 @@ export async function scan(root, signal, only, embedded = false) {
     mappings.sort((a, b) => b.fsPath.length - a.fsPath.length);
     const instances = new Map();
     for (const s of sources) {
+        for (const line of s.unknownWaits) {
+            if ((review.frequencyNotes?.length ?? 0) >= 16)
+                break;
+            (review.frequencyNotes ??= []).push(label(s.file) + ":" + line + " · loop frequency unknown. Measure the wait at runtime.");
+        }
         const rel = paths.get(s);
         if (!rel)
             continue;

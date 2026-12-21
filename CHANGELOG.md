@@ -1,5 +1,11 @@
 # Changes
 
+## 0.2.1
+
+- Recognize stable local intervals, literal indexed frame signals and direct aliases of `workspace.GetDescendants`. Dynamic waits have a separate frequency note.
+- Respect simple delta-time guards in inline Heartbeat callbacks. Keep work before the guard and other hot entry points visible.
+- Review existing Guard checkpoints before accepting a new reference for the changed rule set.
+
 ## 0.2.0
 
 - Expanded the review from 25 to 39 rules, followed common deferred callbacks, added bounded parallel file reads and enabled optional embedded Studio XML source analysis.

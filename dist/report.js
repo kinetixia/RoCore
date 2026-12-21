@@ -56,6 +56,7 @@ function findings(scan, delta) {
     const counts = severity.map(p => scan.findings.filter(f => rule(f.rule).severity === p).length);
     const list = scan.findings.slice(0, 1000);
     return `<section><div class="numbers">${stat("Luau scripts", scan.scripts, scan.mapped + " mapped")}${stat("High priority", counts[0], "Check first")}${stat("Medium", counts[1], "Review patterns")}${stat("Low", counts[2], "Polish")}</div>
+${scan.frequencyNotes?.length ? `<aside>${scan.frequencyNotes.map(esc).join(" · ")}</aside>` : ""}
 ${scan.partial ? `<aside>Incomplete scan. ${scan.warnings.map(esc).join(" · ")}</aside>` : ""}
 ${delta ? `<h2>Changes <span>vs ${esc(delta.name)}</span></h2><aside>${delta.added} new · ${delta.carried} retained · ${delta.absent ?? "unknown"} no longer flagged</aside>
 ${delta.rows.slice(0, 40).map(r => `<p>${r.count > 0 ? "+" : ""}${r.count} &nbsp; ${esc(rule(r.rule).title)} <code>${esc(r.file)}</code></p>`).join("")}` : ""}

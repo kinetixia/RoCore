@@ -74,11 +74,12 @@ export async function guard(root:string, opts:{accept?:boolean; embedded?:boolea
       : "No checkpoint. Review current findings before running guard --accept.",
     ...(changedScope?["Ignore rules or embedded coverage changed. Review scope before accepting."]:[]),
     ...review.warnings.slice(0,2),
+    ...(review.frequencyNotes ?? []).slice(0,2),
     ...added.slice(0,5).map(f=>`- ${f.rule} · ${f.file}:${f.line} · ${f.context}${f.via?" via "+f.via:""}`),
   ];
   if (added.length>5) lines.push("Use guard --json for all locations.");
   return {hold,text:lines.join("\n"),data:{
     decision:hold?"HOLD":"CLEAR",hasReference:!!prior,embedded,partial:review.partial,changedScope,
-    touched:prior?touched:null,deleted:prior && complete?deleted:null,added,high,absent,warnings:review.warnings,
+    touched:prior?touched:null,deleted:prior && complete?deleted:null,added,high,absent,warnings:review.warnings,frequencyNotes:review.frequencyNotes,
   }};
 }
