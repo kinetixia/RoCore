@@ -68,10 +68,43 @@ local updates = 0
 local timer = Cadence.new(10, function() updates += 1 end)
 for i = 1, 600 do timer:step(1/60) end
 assert(updates == 100)
+-- Each key receives six disposable changes per sampling window.
+local latest = LatestQueue.new(100)
+local sent, final, inputs = 0, {}, 0
+for frame = 1,600 do
+    for id = 1,100 do
+        assert(latest:put(id,frame))
+        inputs += 1
+    end
+    if frame % 6 == 0 then
+        local flushed, failed = latest:flush(100,function(id,value)
+            sent += 1
+            final[id] = value
+        end)
+        assert(flushed == 100 and failed == 0)
+        for id = 1,100 do assert(final[id] == frame) end
+    end
+end
+assert(sent == 10000 and inputs == 60000 and latest.replaced == 50000)
+latest:destroy()
+
+local bands = DistanceBands.new(30,100,4,10,2)
+local visible = {near = 0, mid = 0, far = 0}
+for frame = 1,600 do
+    for id = 1,100 do
+        local distance = if id <= 20 then 15 elseif id <= 50 then 60 else 200
+        local apply, band = bands:step(id,distance,1/60)
+        if apply then visible[band] += 1 end
+    end
+end
+assert(visible.near == 12000 and visible.mid == 3000 and visible.far == 1000)
+bands:destroy()
 print(string.format([[{
   "runtime":"Luau -O2, synthetic services",
   "tagged":{"rounds":9,"frames":600,"items":10000,"tagged":100,"linearMedianMs":%.4f,"indexMedianMs":%.4f,"checksum":%d},
   "pool":{"naiveFactories":%d,"pooledFactories":%d},
   "queue":{"total":%d,"steps":%d,"peak":%d},
-  "cadence":{"frames":600,"updates":%d}
-}]], a[5],b[5],checksum,naive,reuse,total,ticks,peak,updates))
+  "cadence":{"frames":600,"updates":%d},
+  "latestQueue":{"inputs":%d,"sends":%d,"matchedWindows":100},
+  "bands":{"unfiltered":60000,"near":%d,"mid":%d,"far":%d}
+}]], a[5],b[5],checksum,naive,reuse,total,ticks,peak,updates,inputs,sent,visible.near,visible.mid,visible.far))

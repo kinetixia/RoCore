@@ -2,6 +2,9 @@ import { tokenize } from "./lexer.js";
 import { label } from "../util/workspace.js";
 const signal = /^(Heartbeat|RenderStepped|PreRender|PreSimulation|PostSimulation|Stepped|PreAnimation|FixedHeartbeat)$/;
 const tickCalls = new Map(Object.entries({
+    ComputeAsync: "path-solve", CreatePath: "path-create", LoadAnimation: "animation-load", ClearAllChildren: "descendants-clear",
+    GetTextSize: "text-measure", GetTextBoundsAsync: "text-measure", JSONEncode: "json", JSONDecode: "json",
+    RequestAsync: "http", PostAsync: "http", ReadVoxels: "terrain-read", PivotTo: "batch-pivot", BindToRenderStep: "bind-render",
     GetDescendants: "world-walk", GetChildren: "child-list", GetTagged: "child-list", GetPlayers: "child-list",
     Clone: "clone", Connect: "connect", ConnectParallel: "connect", FireServer: "remote", FireClient: "remote",
     FireAllClients: "broadcast", InvokeServer: "invoke", InvokeClient: "invoke", WaitForChild: "wait-child",
@@ -31,6 +34,8 @@ export function parseScript(file, side, source) {
     const bindings = new Map();
     const ambiguous = new Set();
     const triggerAt = new Map();
+    const callbackParents = new Map();
+    const expressions = new Map();
     let incomplete = false;
     const enter = (type, next, pending = false) => {
         if (blocks.length >= 192 || scopes.length >= 12000)
@@ -85,7 +90,7 @@ export function parseScript(file, side, source) {
             }
         }
         if (v === "function") {
-            const fn = scope("function", t.line);
+            const fn = scope("function", t.line, callbackParents.get(i));
             if (identifier(i + 1)) {
                 const call = named(i + 1);
                 fn.name = call.object ? call.object + "." + call.name : call.name;
@@ -105,9 +110,18 @@ export function parseScript(file, side, source) {
             enter(v, child, v !== "repeat");
             continue;
         }
-        if (v === "if" && !["=", "return", "(", ",", "{", "and", "or"].includes(prev))
-            enter("if");
-        else if (v === "do") {
+        if (v === "if") {
+            const depth = blocks.length;
+            const nested = (prev === "then" || prev === "else") && (expressions.get(depth) ?? 0) > 0;
+            if (nested || ["=", "return", "(", ",", "{", "and", "or", "+=", "-=", "..="].includes(prev)) {
+                expressions.set(depth, (expressions.get(depth) ?? 0) + 1);
+            }
+            else
+                enter("if");
+        }
+        if (prev === "else" && expressions.get(blocks.length))
+            expressions.set(blocks.length, expressions.get(blocks.length) - 1);
+        if (v === "do") {
             if (blocks.at(-1)?.pending)
                 blocks.at(-1).pending = false;
             else
@@ -157,9 +171,12 @@ export function parseScript(file, side, source) {
                 else if (trigger && identifier(start))
                     handlers.push({ ...named(start), trigger });
             }
-            const id = tickCalls.get(v);
+            const service = services.get(owner) ?? owner;
+            const id = v === "GetAsync" && (service === "HttpService" || (owner === ")" && stringAt(i - 3) === "HttpService")) ? "http" : tickCalls.get(v);
             if (id)
-                add(id, id === "scan-physics");
+                add(id, id === "scan-physics" || id === "batch-pivot");
+            if (["FindFirstChild", "FindFirstChildWhichIsA"].includes(v) && val(i + 3) === "," && val(i + 4) === "true")
+                add("find-deep");
             if (v === "PreloadAsync" && val(i + 3) === ":" && val(i + 4) === "GetDescendants")
                 add("preload-all");
             if (v === "Create" && /tween/i.test(services.get(owner) ?? owner))
@@ -168,8 +185,16 @@ export function parseScript(file, side, source) {
         if (prev === ".") {
             if (v === "new" && constructors.has(owner))
                 add(constructors.get(owner));
-            if (owner === "task" && ["spawn", "delay", "defer"].includes(v))
+            if (owner === "task" && ["spawn", "delay", "defer"].includes(v)) {
                 add("tasks");
+                const start = v === "delay" ? (val(i + 3) === "," ? i + 4 : -1) : i + 2;
+                if (val(start) === "function")
+                    callbackParents.set(start, active);
+                else if (identifier(start) && [",", ")", "."].includes(val(start + 1)))
+                    active.calls.push(named(start));
+            }
+            if (owner === "table" && v === "clone")
+                add("table-copy");
             if (owner === "table" && v === "sort")
                 add("sort");
         }

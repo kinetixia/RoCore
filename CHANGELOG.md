@@ -1,5 +1,12 @@
 # Changes
 
+## 0.2.0
+
+- Expanded the review from 25 to 39 rules, followed common deferred callbacks, added bounded parallel file reads and enabled optional embedded Studio XML source analysis.
+- Added Guard checkpoints and a skill-scoped post-edit check. Old named baselines remain intact. Create new references for the 0.2.0 rule set.
+- Added paired playtest analysis, per-run budgets and an offline comparison dashboard. Added LatestQueue and DistanceBands with Luau tests and measurements.
+- Added an optional adaptive MCP catalog, compact repeated guidance and standalone updates from the main branch with verification and rollback.
+
 ## 0.1.0
 
 - Seven Claude Code skills, six local MCP tools and a standalone CLI.

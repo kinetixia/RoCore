@@ -32,7 +32,7 @@ local game, workspace, script = {}, {}, {}
   if (mode==="test") console.log(out.trim());
   else {
     const data = JSON.stringify(JSON.parse(out),null,2)+"\n";
-    await writeFile("bench/kit-010.json",data);
+    await writeFile("bench/kit-020.json",data);
     process.stdout.write(data);
   }
 } finally {

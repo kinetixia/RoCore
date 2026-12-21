@@ -22,14 +22,16 @@ type Entry = { digest: string; script: Script };
 const memory = new Map<string, Entry>();
 export function clearCache() { memory.clear(); }
 
-export async function scan(root: string, signal?: AbortSignal, only?: string) {
+export async function scan(root: string, signal?: AbortSignal, only?: string, embedded = false) {
   const base = await fs.realpath(root);
-  const review: Scan = { version: VERSION, scripts: 0, bytes: 0, skipped: 0, reused: 0, mapped: 0, scenes: [], findings: [], warnings: [], partial: false };
+  const review: Scan = { version: VERSION, embedded, embeddedRead:0, scripts: 0, bytes: 0, skipped: 0, reused: 0, mapped: 0, scenes: [], findings: [], warnings: [], partial: false };
   const warn = (message: string) => {
     review.partial = true;
     if (review.warnings.length < 16) review.warnings.push(label(message));
   };
   const sources: Script[] = [];
+  const fingerprints = new Map<string,string>();
+  const ignoreKeys: string[] = [];
   const paths = new Map<Script,string>();
   const mappings: RojoMapping[] = [];
   const git = new IgnoreMatcher(), ignore = new IgnoreMatcher();
@@ -38,6 +40,7 @@ export async function scan(root: string, signal?: AbortSignal, only?: string) {
   const next = new Map<string, Entry>();
   const loadIgnore = async (target: IgnoreMatcher, file: string, prefix: string) => {
     const bytes = await readFileNoFollow(file, 256000);
+    ignoreKeys.push(hash(JSON.stringify([prefix,path.basename(file),hash(bytes)])));
     ruleBytes += bytes.length;
     if (ruleBytes > 1e6) throw new Error("Too many ignore rules");
     target.add(bytes.toString("utf8"), prefix);
@@ -57,15 +60,21 @@ export async function scan(root: string, signal?: AbortSignal, only?: string) {
       }
     }
     files.sort((a,b) => a.name < b.name ? -1 : a.name === b.name ? 0 : 1);
-    for (const entry of files) {
+    const ignored = (rel:string,name:string,directory:boolean) =>
+      rel.includes("\\") || /[\u0000-\u001f\u007f]/.test(rel) ||
+      (directory && excluded.has(name.toLowerCase())) || sensitive(rel,directory) ||
+      git.ignores(rel,directory) || ignore.ignores(rel,directory);
+    // Overlap up to eight adjacent, eligible source reads. A wave never
+    // crosses a directory, ignore boundary, script/byte limit or XML input.
+    // Parsing in sorted order keeps call paths and diagnostics deterministic.
+    const pending = new Map<number,Promise<Buffer|null>>();
+    for (const [index,entry] of files.entries()) {
       if (budgetHit) return;
       signal?.throwIfAborted();
       if (++visited > 100000) { budgetHit = true; warn("Directory entry limit"); return; }
       const rel = prefix ? prefix + "/" + entry.name : entry.name;
       const directory = entry.isDirectory();
-      if (entry.isSymbolicLink() || rel.includes("\\") || /[\u0000-\u001f\u007f]/.test(rel) ||
-          (directory && excluded.has(entry.name.toLowerCase())) || sensitive(rel, directory) ||
-          git.ignores(rel, directory) || ignore.ignores(rel, directory)) { review.skipped++; continue; }
+      if (entry.isSymbolicLink() || (!pending.has(index) && ignored(rel,entry.name,directory))) { review.skipped++; continue; }
       const file = path.join(dir, entry.name);
       if (directory) { await walk(file, rel, depth + 1); continue; }
       if (!entry.isFile() || (only !== undefined && rel !== only)) continue;
@@ -75,12 +84,30 @@ export async function scan(root: string, signal?: AbortSignal, only?: string) {
       if (!project && !xml && !scriptFile(rel)) continue;
       if (++accepted > maxFiles || review.bytes >= maxBytes) { budgetHit = true; warn("Project size limit"); return; }
       try {
-        const bytes = await readFileNoFollow(file, Math.min(xml ? 16_000_000 : maxScriptBytes, maxBytes - review.bytes));
+        if (only===undefined && !xml && !project && !pending.size) {
+          const width = Math.min(8, Math.floor((maxBytes-review.bytes)/maxScriptBytes), maxFiles-accepted+1, 100000-visited+1);
+          for (let j=index; j<index+width; j++) {
+            const item = files[j];
+            if (!item?.isFile() || item.isSymbolicLink()) break;
+            const candidate=prefix ? prefix+"/"+item.name : item.name;
+            if (j!==index && (!scriptFile(candidate) || ignored(candidate,item.name,false))) break;
+            pending.set(j,readFileNoFollow(path.join(dir,item.name),maxScriptBytes).catch(()=>null));
+          }
+        }
+        const read = pending.get(index);
+        pending.delete(index);
+        const bytes = await (read ?? readFileNoFollow(file, Math.min(xml ? 16_000_000 : maxScriptBytes, maxBytes - review.bytes)));
+        if (!bytes) throw new Error("Cannot read script");
         review.bytes += bytes.length;
         if (only !== undefined) { if (scriptFile(rel)) requested = bytes; return; }
-        const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-        if (text.includes("\0")) throw new Error("Unexpected binary data");
         const clean = label(rel);
+        if (fingerprints.has(clean)) warn("Duplicate path after redaction. Narrow the scan.");
+        const digest = hash(bytes);
+        fingerprints.set(clean, digest);
+        const cached = !xml && !project ? memory.get(rel) : undefined;
+        const hit = cached?.digest === digest;
+        const text = hit ? "" : new TextDecoder("utf-8", {fatal:true}).decode(bytes);
+        if (text.includes("\0")) throw new Error("Unexpected binary data");
         if (project) {
           const parsed = parseRojoProject(rel, text);
           if (parsed.errors.length) warn(clean + " · Rojo mapping incomplete");
@@ -88,12 +115,21 @@ export async function scan(root: string, signal?: AbortSignal, only?: string) {
           mappings.push(...parsed.mappings);
           projects++;
         } else if (xml) {
-          const result = inspectScene(clean, text);
+          const result = inspectScene(clean, text, embedded);
+          if (embedded && result.sources.length !== result.scene.scripts) warn(clean+" · some scripts have no readable Source property");
+          for (const [index,unit] of result.sources.entries()) {
+            if (++accepted > maxFiles) { budgetHit=true; warn("Project size limit"); return; }
+            const virtual = clean.slice(0,350)+"#"+unit.kind+"-"+(index+1);
+            const script = parseScript(virtual,unit.kind==="LocalScript"?"client":unit.kind==="Script"?"server":"module",unit.source);
+            if ((tokens += script.tokens) > 4000000) { budgetHit=true; warn("Project token limit"); return; }
+            if (script.incomplete) warn(virtual+" · unsupported or unbalanced blocks");
+            sources.push(script);
+            review.scripts++;
+            review.embeddedRead++;
+          }
           review.scenes.push(result.scene);
           review.findings.push(...result.findings);
         } else {
-          const digest = hash(bytes), cached = memory.get(rel);
-          const hit = cached?.digest === digest;
           const script = hit ? cached.script : parseScript(clean, scriptTypeOf(rel), text);
           if ((tokens += script.tokens) > 4000000) { budgetHit = true; warn("Project token limit"); return; }
           if (script.incomplete) warn(clean + " · unsupported or unbalanced blocks");
@@ -110,12 +146,15 @@ export async function scan(root: string, signal?: AbortSignal, only?: string) {
   }
   await walk(base, "", 0);
   signal?.throwIfAborted();
-  if (only !== undefined) return { review, requested };
+  const scope = hash(JSON.stringify([embedded,ignoreKeys.sort()]));
+  if (only !== undefined) return { review, requested, fingerprints, scope };
   if (!projects) mappings.push(...DEFAULT_TEMPLATE_MAPPINGS);
   mappings.sort((a,b) => b.fsPath.length - a.fsPath.length);
   const instances = new Map<string, Script | null>();
   for (const s of sources) {
-    const name = instancePathFor(paths.get(s)!, mappings);
+    const rel = paths.get(s);
+    if (!rel) continue;
+    const name = instancePathFor(rel, mappings);
     if (name) { review.mapped++; instances.set(name, instances.has(name) ? null : s); }
   }
   review.findings.push(...auditScripts(sources, instances));
@@ -124,5 +163,5 @@ export async function scan(root: string, signal?: AbortSignal, only?: string) {
   if (!review.scripts && !review.scenes.length) warn("No supported Luau or scene XML in scope.");
   memory.clear();
   for (const [file, value] of next) memory.set(file, value);
-  return { review, requested };
+  return { review, requested, fingerprints, scope };
 }

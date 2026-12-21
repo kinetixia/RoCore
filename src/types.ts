@@ -1,4 +1,4 @@
-export const VERSION = "0.1.0";
+export const VERSION = "0.2.0";
 export const severity = ["high", "medium", "low"] as const;
 export type Severity = typeof severity[number];
 export const domains = ["cpu", "memory", "network", "physics", "render", "storage", "ui"] as const;
@@ -22,9 +22,13 @@ export interface Scene {
   particlesPerSecond: number;
   lights: number;
   scripts: number;
+  translucent: number;
+  invisibleColliders: number;
 }
 export interface Scan {
   version: string;
+  embedded: boolean;
+  embeddedRead: number;
   scripts: number;
   bytes: number;
   skipped: number;

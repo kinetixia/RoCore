@@ -1,0 +1,25 @@
+{
+  "v": 1,
+  "target": 60,
+  "limits": {
+    "minSamples": 120,
+    "maxStreak": 3,
+    "maxHitches": 1,
+    "maxRegression": 5,
+    "maxMemoryGrowthMb": 8
+  },
+  "pairs": [
+    {
+      "before": "route-a1.json",
+      "after": "route-b1.json"
+    },
+    {
+      "before": "route-a2.json",
+      "after": "route-b2.json"
+    },
+    {
+      "before": "route-a3.json",
+      "after": "route-b3.json"
+    }
+  ]
+}

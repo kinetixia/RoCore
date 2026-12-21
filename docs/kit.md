@@ -1,6 +1,6 @@
 # Integrating the Luau kit
 
-Run `kit --export` through the [CLI](../README.md) to stage all five modules in `.rocore/kit/`. Existing copies are skipped. Review and copy the ones you need into a mapped directory, for example `src/shared`. The following snippets assume that directory becomes `ReplicatedStorage.Shared`. Give each resource an owner and test shutdown and repeated creation.
+Run `kit --export` through the [CLI](../README.md) to stage all seven modules in `.rocore/kit/`. Existing copies are skipped. Review and copy the ones you need into a mapped directory, for example `src/shared`. The following snippets assume that directory becomes `ReplicatedStorage.Shared`. Give each resource an owner and test shutdown and repeated creation.
 
 ## Cadence, Scope and TagIndex
 
@@ -98,3 +98,48 @@ end
 ```
 
 Call the returned function exactly once when the marker expires. Handle exhaustion explicitly. The limit covers both checked-out and free items. Reset failures cause disposal. A pool retains unused objects until destruction. Inspect retained memory alongside allocation rate. Supply non-yielding, non-reentrant factory, reset and dispose callbacks. Isolate owners, cancel old work and remove any listeners, sound state, attributes or tweens before reuse.
+## DistanceBands
+
+Give near, middle and distant visual objects different update rates. For a cosmetic system that already iterates active objects, keep one controller for the lifetime of the system.
+
+```luau
+local DistanceBands = require(shared.DistanceBands)
+local bands = DistanceBands.new(30, 100, 4, 10, 2)
+owner:add(function() bands:destroy() end)
+
+local function updateMarker(marker, distanceInStuds, dt)
+    local due, band = bands:step(marker, distanceInStuds, dt)
+    if due then
+        -- Refresh this cosmetic marker from current state.
+    end
+    return band
+end
+
+local function removeMarker(marker)
+    bands:forget(marker)
+end
+```
+
+The first visit and band changes force a refresh. Nearby objects update every step. Middle and far objects target 10 Hz and 2 Hz in this example. A margin of four studs delays transitions when the camera moves near a threshold. A far rate of zero disables periodic distant refreshes. The controller coalesces missed ticks. It still needs one distance check per tracked item. Use `forget` when an object leaves and `destroy` at teardown. Keep collision, authoritative movement and essential UI independent.
+
+## LatestQueue
+
+Coalesce disposable updates before touching a label or sending cosmetic state. A pending key keeps its original place in the queue when its value is replaced. Overflow rejects new keys while allowing updates to existing ones. Use immutable values or copy mutable snapshots before passing them to `put`.
+
+```luau
+local LatestQueue = require(shared.LatestQueue)
+local changes = LatestQueue.new(100)
+owner:add(function() changes:destroy() end)
+
+local function changed(label, text)
+    return changes:put(label, text)
+end
+
+local function refreshLabels()
+    return changes:flush(20, function(label, text)
+        if label.Parent and label.Text ~= text then label.Text = text end
+    end)
+end
+```
+
+Call `refreshLabels` from a suitable visual timer. Its returns are successful, failed and remaining counts. Use `replaced` and `rejected` to inspect pressure. The consumer must be short and non-yielding. Failed callbacks are dropped. A key requeued while its own callback runs waits for a later flush. Keep transactions, purchases, damage and must-deliver events outside this queue.

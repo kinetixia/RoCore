@@ -27,7 +27,7 @@ test("manifest, version, skill inventory and server agree",async ()=>{
   assert.equal((await json("package.json")).version,p.version);
   assert.equal(p.mcpServers.rocore.args[0],"${CLAUDE_PLUGIN_ROOT}/dist/server.js");
   const skills=await readdir("skills");
-  assert.equal(skills.length,7);
+  assert.equal(skills.length,10);
   for(const name of skills) {
     const s=await readFile("skills/"+name+"/SKILL.md","utf8");
     assert.ok(s.startsWith("---\nname: "+name+"\ndescription: "));
@@ -38,7 +38,7 @@ test("MCP initialize, tool schema, invalid messages and docs",async ()=>{
   assert.equal(init.result.protocolVersion,"2025-03-26");
   assert.equal(init.result.serverInfo.version,VERSION);
   const list=(await handle(rpc(2,"tools/list"),".")).result.tools;
-  assert.equal(list.length,6);
+  assert.equal(list.length,8);
   for (const t of list) {
     assert.ok(t.name.startsWith("rocore_") && t.description && !t.run);
     assert.equal(t.inputSchema.additionalProperties,false);
@@ -49,7 +49,7 @@ test("MCP initialize, tool schema, invalid messages and docs",async ()=>{
   assert.equal((await handle(rpc(4,"tools/call",{name:"x"}), ".")).error.code,-32602);
   assert.equal(await handle(rpc(undefined,"notifications/initialized"),"."),null);
 });
-test("MCP round trip through six tools, rejected writes and environment isolation",async t=>{
+test("MCP round trip through core tools, rejected writes and environment isolation",async t=>{
   const root=await makeRoot(t);
   await put(root,"a.lua","local p = Vector3.new(0,0,0)\nwhile true do end");
   for (const [name,args,match] of [
@@ -114,4 +114,34 @@ test("CLI launch outside plugin, exit codes, profile report and review workflow"
   for (const args of [["scan","--root"],["scan","--report","--report"],["kit","--apply","x"],["scan","--limit","1.5"],["invalid"]]){
     assert.equal(cli(root,...args).status,1);
   }
+});
+test("adaptive catalog is per server, changes once, validates choices and retires unused tools",async t=>{
+  const root=await makeRoot(t);
+  const batch=[
+    rpc(1,"initialize"),rpc(2,"tools/list"),
+    rpc(3,"tools/call",{name:"rocore_tools",arguments:{group:"timing"}}),
+    rpc(4,"tools/list"),rpc(5,"tools/call",{name:"rocore_tools",arguments:{group:"timing"}}),
+    rpc(6,"tools/call",{name:"rocore_tools",arguments:{group:"other"}}),
+    rpc(7,"tools/call",{name:"rocore_tools",arguments:{group:"code"}}),
+    rpc(8,"tools/list"),rpc(9,"tools/call",{name:"rocore_tools",arguments:{group:"core"}}),
+    rpc(10,"tools/list"),
+  ];
+  const invoke=commands=>{
+    const r=spawnSync(process.execPath,[resolve("dist/server.js")],{cwd:root,encoding:"utf8",
+      env:{...process.env,ROCORE_TOOLS:"auto",ROCORE_OFFLINE:"1",CLAUDE_PROJECT_DIR:root},
+      input:commands.map(x=>JSON.stringify(x)).join("\n")+"\n",timeout:10000});
+    assert.equal(r.status,0,r.stderr);
+    return r.stdout.trim().split("\n").map(x=>JSON.parse(x));
+  };
+  const lines=invoke(batch);
+  const result=id=>lines.find(x=>x.id===id).result;
+  const list=id=>result(id).tools.map(t=>t.name);
+  assert.equal(result(1).capabilities.tools.listChanged,true);
+  assert.equal(list(2).length,3);
+  assert.ok(list(4).includes("rocore_profile") && list(4).includes("rocore_lab"));
+  assert.ok(result(6).isError);
+  assert.ok(list(8).includes("rocore_tune") && !list(8).includes("rocore_profile"));
+  assert.deepEqual(list(10),list(2));
+  assert.equal(lines.filter(m=>m.method==="notifications/tools/list_changed").length,3);
+  assert.equal(invoke([rpc(1,"tools/list")])[0].result.tools.length,3);
 });

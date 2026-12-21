@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { severity, VERSION, type Scan, domains, type Finding } from "./types.js";
 import { rule } from "./rules.js";
+import type { Lab } from "./lab.js";
 import type { Delta } from "./baseline.js";
 import type { Profile, Stats } from "./profile.js";
 
@@ -60,7 +61,7 @@ function findings(scan: Scan, delta?: Delta) {
 ${scan.partial ? `<aside>Incomplete scan. ${scan.warnings.map(esc).join(" · ")}</aside>` : ""}
 ${delta ? `<h2>Changes <span>vs ${esc(delta.name)}</span></h2><aside>${delta.added} new · ${delta.carried} retained · ${delta.absent ?? "unknown"} no longer flagged</aside>
 ${delta.rows.slice(0,40).map(r => `<p>${r.count>0?"+":""}${r.count} &nbsp; ${esc(rule(r.rule).title)} <code>${esc(r.file)}</code></p>`).join("")}` : ""}
-${scan.scenes.length ? `<h2>Scene inventory</h2>${scan.scenes.slice(0,40).map(s => `<article><h3>${esc(s.file)}</h3><p>${s.instances} instances · ${s.parts} parts · ${s.unanchored} explicitly unanchored · ${s.lights} lights · ${s.emitters} emitters · ${Math.round(s.particlesPerSecond)} particles/s configured</p></article>`).join("")}` : ""}
+${scan.scenes.length ? `<h2>Scene inventory</h2><p>${scan.embedded ? scan.embeddedRead+" embedded scripts read. Line numbers start at the beginning of each script." : "Embedded scripts excluded."}</p>${scan.scenes.slice(0,40).map(s => `<article><h3>${esc(s.file)}</h3><p>${s.instances} instances · ${s.parts} parts · ${s.unanchored} explicitly unanchored · ${s.lights} lights · ${s.emitters} emitters · ${Math.round(s.particlesPerSecond)} particles/s configured · ${s.translucent} translucent · ${s.invisibleColliders} invisible colliders</p></article>`).join("")}` : ""}
 ${callers(scan.findings)}
 <h2>Review queue <span id="shown" aria-live="polite">${list.length} shown</span></h2>
 <p>Static evidence only. Priority describes what to investigate first. Open a row for a change and a validation step.</p>
@@ -89,7 +90,29 @@ if(get('items')){
  get('clear').addEventListener('click',()=>{controls.forEach(el=>el.value='');filter();});
 }`;
 
-export function render(scan?: Scan, delta?: Delta, profile?: Profile) {
+function runTable(l: Lab) {
+  const max = Math.max(...l.rows.flatMap(r=>[r.before.p95,r.after.p95]),1000/l.target);
+  const bar = (value:number,color:string) => `<rect x="0" y="0" height="10" width="${100*value/max}" fill="${color}" rx="1"/>`;
+  const rows=l.rows.map((r,i)=>`<article>
+  <h3>Pair ${i+1} <span>${r.changePct>0?"+":""}${r.changePct}% p95</span></h3>
+  <svg width="100%" height="42" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="Before and after p95">
+    ${bar(r.before.p95,"#8fbaff")}<g transform="translate(0 14)">${bar(r.after.p95,r.issues.length?"#ff9475":"#6ce9bb")}</g>
+    <line x1="${100000/l.target/max}" x2="${100000/l.target/max}" y1="0" y2="24" stroke="white" stroke-width=".25"/>
+  </svg>
+  <p>P95 ${r.before.p95} → ${r.after.p95} ms · P99 ${r.before.p99} → ${r.after.p99} ms · ${r.before.count} → ${r.after.count} samples</p>
+  <small>After · ${r.after.overPct}% over · ${r.after.hitches} hitches · longest streak ${r.after.longest} · memory ${r.after.memoryDelta===null?"unavailable":r.after.memoryDelta+" MB"}</small>
+  ${r.issues.length ? `<aside>${r.issues.map(esc).join(" · ")}</aside>` : ""}</article>`);
+  return `<section><div class="numbers">
+  ${stat("Decision",l.decision,l.failed+" of "+l.rows.length+" pairs outside limits")}
+  ${stat("Before",l.before.p95+" ms","Median p95")}
+  ${stat("After",l.after.p95+" ms","Median p95")}
+  ${stat("Paired change",l.medianChange+"%","Median of pair changes")}</div>
+  <h2>Runs <span>${l.side} · ${l.width ? l.width+" × "+l.height+" · " : ""}${l.target} Hz</span></h2>
+  <p>${l.faster} faster · ${l.slower} slower · ${l.rows.length-l.faster-l.slower} tied. Blue shows the earlier run. The line marks one frame at the target rate. The absolute p95 check allows 5% tolerance.</p>
+  <code>${Object.entries(l.limits).map(([k,v])=>esc(k)+" "+v).join(" · ")}</code>
+  ${rows.join("")}<p>Each pair has the same weight. Check route, device, graphics and player count separately. A short memory change cannot establish a leak.</p></section>`;
+}
+export function render(scan?: Scan, delta?: Delta, profile?: Profile, lab?: Lab) {
   const digest = createHash("sha256").update(script).digest("base64");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${digest}'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
@@ -107,8 +130,8 @@ input,select,button{background:#132431;color:#fff;border:1px solid #37505f;borde
 .high{color:#ff9475}.medium{color:#f3ce78}.low{color:#8fbaff}.body{padding:12px 24px 24px;border-top:1px solid #2a4352}details[open] summary span{color:#6ce9bb}.trace{width:100%;height:175px;background:repeating-linear-gradient(#192f3b 0 1px,#0b1821 1px 25%);margin-top:20px;border-radius:6px}footer{border-top:1px solid #28404a;padding:20px 0}button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #6ce9bb;outline-offset:3px}
 @media(max-width:700px){.numbers{grid-template-columns:1fr 1fr}.stat{padding:12px}summary{display:grid;grid-template-columns:1fr auto}summary div{grid-column:1/-1;grid-row:2}.filters input{flex-basis:100%}select{flex:1;min-width:0}h3{display:block}h3 span{display:block}}
 </style></head><body><main><nav><strong><i></i>RoCore</strong><span>LOCAL REPORT &nbsp; / &nbsp; v${VERSION}</span></nav>
-<h1>${scan ? "Performance review" : "Frame timing"}</h1>
-${profile ? timing(profile) : ""}${scan ? findings(scan, delta) : ""}
+<h1>${lab ? "Playtest comparison" : scan ? "Performance review" : "Frame timing"}</h1>
+${lab ? runTable(lab) : ""}${profile ? timing(profile) : ""}${scan ? findings(scan, delta) : ""}
 <footer>RoCore · Kinetixia &nbsp; / &nbsp; Offline report · No game scripts or raw recordings embedded.</footer>
 </main><script>${script}</script></body></html>`;
 }

@@ -1,0 +1,36 @@
+{
+  "runtime": "Luau -O2, synthetic services",
+  "tagged": {
+    "rounds": 9,
+    "frames": 600,
+    "items": 10000,
+    "tagged": 100,
+    "linearMedianMs": 80.1951,
+    "indexMedianMs": 4.2729,
+    "checksum": 303000000
+  },
+  "pool": {
+    "naiveFactories": 600,
+    "pooledFactories": 10
+  },
+  "queue": {
+    "total": 600,
+    "steps": 50,
+    "peak": 12
+  },
+  "cadence": {
+    "frames": 600,
+    "updates": 100
+  },
+  "latestQueue": {
+    "inputs": 60000,
+    "sends": 10000,
+    "matchedWindows": 100
+  },
+  "bands": {
+    "unfiltered": 60000,
+    "near": 12000,
+    "mid": 3000,
+    "far": 1000
+  }
+}

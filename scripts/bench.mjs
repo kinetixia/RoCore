@@ -2,10 +2,12 @@
 import { cp, readFile, rm, writeFile } from "node:fs/promises";
 import { performance } from "node:perf_hooks";
 import assert from "node:assert/strict";
-import { join } from "node:path";
+import { join,resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { guard } from "../dist/guard.js";
 import { makeRoot, put, upgradeRadar } from "./fixture.mjs";
 import { clearCache } from "../dist/scan/index.js";
-import { handle } from "../dist/server.js";
+import { createCatalog, handle } from "../dist/server.js";
 import { review } from "../dist/ops.js";
 import { VERSION } from "../dist/types.js";
 
@@ -75,8 +77,20 @@ try {
     const r=await result("opus");
     assert.equal(r.data.reused,files.length);
   });
+  // Introduce one new hot site. Measure the incremental review message
+  // separately from the interactive tool catalog or the file reads.
+  await guard(large,{accept:true});
+  const changed=files[1];
+  await put(large,changed.rel,changed.source.replace("return Route",'game:GetService("RunService").PreRender:Connect(function() workspace:GetDescendants() end)\\nreturn Route'));
+  const change=await guard(large);
+  assert.equal(change.data.high,1);
+  assert.equal(change.data.added[0].file,changed.rel);
+  const guardTokens=estimate(change.text);
+  await put(large,changed.rel,changed.source);
   const catalog=await handle({jsonrpc:"2.0",id:1,method:"tools/list"},large);
   const tools=estimate(JSON.stringify(catalog.result));
+  const compact=await handle({jsonrpc:"2.0",id:2,method:"tools/list"},large,undefined,createCatalog(true));
+  const autoTools=estimate(JSON.stringify(compact.result));
   const skill=estimate(await readFile("skills/optimize/SKILL.md","utf8"));
   const views={};
   for(const [mode,limit] of [["opus",9],["sonnet",4]]) {
@@ -84,7 +98,8 @@ try {
     for (let offset=0;offset<hits.length;offset+=limit) chunks.push((await result(mode,offset)).text);
     const all=estimate(chunks.join("\n"));
     views[mode]={firstPage:estimate(chunks[0]),allPages:all,pages:chunks.length,
-      withCatalogSkillAndAllFlaggedFiles:all+tools+skill+estimate(full(known))};
+      withCatalogSkillAndAllFlaggedFiles:all+tools+skill+estimate(full(known)),
+      withAutoSkillAndAllFlaggedFiles:all+autoTools+skill+estimate(full(known))};
   }
   const island=join(root,"island");
   await cp("examples/island",island,{recursive:true});
@@ -92,17 +107,57 @@ try {
   await upgradeRadar(island);
   const after=await review(island,{baseline:"before"});
   assert.equal(after.data.delta.absent,3);
+  const corpus=join(root,"cases");
+  for (let i=0;i<20;i++) {
+    await put(corpus,"task"+i+".luau", "rs.Heartbeat:Connect(function() task.defer(function() world:GetDescendants() end) end)");
+    await put(corpus,"route"+i+".luau", "rs.Heartbeat:Connect(function() path:ComputeAsync(start, goal) end)");
+    await put(corpus,"cold"+i+".luau","path:ComputeAsync(start, goal)");
+  }
+  await put(corpus,"Scene.rbxlx",'<roblox>'+('<Item class="LocalScript"><Properties><ProtectedString name="Source"><![CDATA[rs.PreRender:Connect(function() x:Clone() end)]]></ProtectedString></Properties></Item>').repeat(20)+'</roblox>');
+  async function recall(engine) {
+    const {data:r}=await engine.review(corpus,{embedded:true});
+    const targeted=r.findings.filter(f=>["clone","world-walk","path-solve"].includes(f.rule));
+    return {hits:targeted.length,controlsFlagged:targeted.filter(f=>f.file.includes("cold")).length};
+  }
+  const expanded=await recall({review});
+  assert.deepEqual(expanded,{hits:60,controlsFlagged:0});
+  let previous;
+  // Optional comparison with an explicitly provided trusted, built checkout.
+  if (process.argv[2]) {
+    const module=async p=>import(pathToFileURL(resolve(process.argv[2],"dist",p)).href);
+    const old=await module("ops.js"), parse=await module("scan/index.js");
+    const reference=await module("types.js");
+    assert.equal(reference.VERSION,"0.1.0");
+    const timings={};
+    for (const [mode,reset] of [["uncached",true],["cached",false]]) {
+      const pairs={current:[],prior:[]};
+      for(let i=0;i<9;i++) {
+        const choices=[["prior",old,parse.clearCache],["current",{review},clearCache]];
+        for(const [which,engine,clear] of (i%2?choices.reverse():choices)) {
+          if (reset) clear();
+          const start=performance.now();
+          const r=await engine.review(large,{mode:"opus"});
+          const ms=performance.now()-start;
+          assert.equal(r.data.reused,reset?0:1000);
+          assert.deepEqual(r.data.findings.map(f=>f.file),hits);
+          pairs[which].push(ms);
+        }
+      }
+      timings[mode]=Object.fromEntries(Object.entries(pairs).map(([k,v])=>[k,{medianMs:median(v),roundsMs:samples(v)}]));
+    }
+    previous={version:reference.VERSION,expanded:await recall(old),timings};
+  }
   const data={
     version:VERSION,node:process.version,platform:process.platform+"-"+process.arch,
     corpus:{files:files.length,bytes:first.data.bytes,oneOff:matches.length-hits.length,perFrame:hits.length},
-    timings:{uncached,cached},
+    timings:{uncached,cached},guardTokens,expanded,previous,
     estimates:{method:"ceil(characters / 4), no tokenizer or billing data",
       noPlugin:{allFiles:estimate(full(files)),keywordFiles:estimate(full(matches)),keywordLines:estimate(lines.join("\n"))},
-      plugin:{tools,skill,flaggedFiles:estimate(full(known)),...views}},
+      plugin:{tools,autoTools,skill,flaggedFiles:estimate(full(known)),...views}},
     radar:{before:before.data.counts,after:after.data.counts,delta:after.data.delta}
   };
   const json=JSON.stringify(data,null,2)+"\n";
-  await writeFile("bench/local-010.json",json);
+  await writeFile("bench/local-020.json",json);
   process.stdout.write(json);
 } finally {
   await rm(root,{recursive:true,force:true});

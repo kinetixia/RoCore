@@ -1,7 +1,7 @@
 {
   "name": "rocore",
   "displayName": "RoCore",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Find Roblox performance bottlenecks, compare frame timings and verify scoped optimizations.",
   "author": { "name": "Kinetixia", "email": "kinetixia@proton.me" },
   "repository": "https://github.com/kinetixia/RoCore",

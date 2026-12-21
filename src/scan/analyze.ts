@@ -28,6 +28,9 @@ export interface Script {
 type Block = { type: string; previous: Scope; pending?: boolean };
 const signal = /^(Heartbeat|RenderStepped|PreRender|PreSimulation|PostSimulation|Stepped|PreAnimation|FixedHeartbeat)$/;
 const tickCalls = new Map(Object.entries({
+  ComputeAsync: "path-solve", CreatePath: "path-create", LoadAnimation: "animation-load", ClearAllChildren:"descendants-clear",
+  GetTextSize:"text-measure", GetTextBoundsAsync:"text-measure", JSONEncode:"json", JSONDecode:"json",
+  RequestAsync:"http", PostAsync:"http", ReadVoxels:"terrain-read", PivotTo:"batch-pivot", BindToRenderStep:"bind-render",
   GetDescendants: "world-walk", GetChildren: "child-list", GetTagged: "child-list", GetPlayers: "child-list",
   Clone: "clone", Connect: "connect", ConnectParallel: "connect", FireServer: "remote", FireClient: "remote",
   FireAllClients: "broadcast", InvokeServer: "invoke", InvokeClient: "invoke", WaitForChild: "wait-child",
@@ -58,6 +61,8 @@ export function parseScript(file: string, side: Side, source: string): Script {
   const bindings = new Map<string, string>();
   const ambiguous = new Set<string>();
   const triggerAt = new Map<number, string>();
+  const callbackParents = new Map<number,Scope>();
+  const expressions = new Map<number,number>();
   let incomplete = false;
   const enter = (type: string, next?: Scope, pending = false) => {
     if (blocks.length >= 192 || scopes.length >= 12000) throw new Error("Scope limit");
@@ -98,7 +103,7 @@ export function parseScript(file: string, side: Side, source: string): Script {
       }
     }
     if (v === "function") {
-      const fn = scope("function", t.line);
+      const fn = scope("function", t.line, callbackParents.get(i));
       if (identifier(i + 1)) {
         const call = named(i + 1);
         fn.name = call.object ? call.object + "." + call.name : call.name;
@@ -116,8 +121,15 @@ export function parseScript(file: string, side: Side, source: string): Script {
       enter(v, child, v !== "repeat");
       continue;
     }
-    if (v === "if" && !["=", "return", "(", ",", "{", "and", "or"].includes(prev)) enter("if");
-    else if (v === "do") {
+    if (v === "if") {
+      const depth = blocks.length;
+      const nested = (prev === "then" || prev === "else") && (expressions.get(depth) ?? 0) > 0;
+      if (nested || ["=", "return", "(", ",", "{", "and", "or", "+=", "-=", "..="].includes(prev)) {
+        expressions.set(depth, (expressions.get(depth) ?? 0) + 1);
+      } else enter("if");
+    }
+    if (prev === "else" && expressions.get(blocks.length)) expressions.set(blocks.length, expressions.get(blocks.length)! - 1);
+    if (v === "do") {
       if (blocks.at(-1)?.pending) blocks.at(-1)!.pending = false;
       else enter("do");
     } else if (v === "end" || v === "until") {
@@ -153,14 +165,22 @@ export function parseScript(file: string, side: Side, source: string): Script {
         if (trigger && val(start) === "function") triggerAt.set(start, trigger);
         else if (trigger && identifier(start)) handlers.push({ ...named(start), trigger });
       }
-      const id = tickCalls.get(v);
-      if (id) add(id, id === "scan-physics");
+      const service = services.get(owner) ?? owner;
+      const id = v === "GetAsync" && (service === "HttpService" || (owner === ")" && stringAt(i-3) === "HttpService")) ? "http" : tickCalls.get(v);
+      if (id) add(id, id === "scan-physics" || id === "batch-pivot");
+      if (["FindFirstChild","FindFirstChildWhichIsA"].includes(v) && val(i+3) === "," && val(i+4) === "true") add("find-deep");
       if (v === "PreloadAsync" && val(i + 3) === ":" && val(i + 4) === "GetDescendants") add("preload-all");
       if (v === "Create" && /tween/i.test(services.get(owner) ?? owner)) add("tween");
     }
     if (prev === ".") {
       if (v === "new" && constructors.has(owner)) add(constructors.get(owner)!);
-      if (owner === "task" && ["spawn", "delay", "defer"].includes(v)) add("tasks");
+      if (owner === "task" && ["spawn", "delay", "defer"].includes(v)) {
+        add("tasks");
+        const start = v === "delay" ? (val(i+3) === "," ? i+4 : -1) : i+2;
+        if (val(start) === "function") callbackParents.set(start,active);
+        else if (identifier(start) && [",",")","."].includes(val(start + 1))) active.calls.push(named(start));
+      }
+      if (owner === "table" && v === "clone") add("table-copy");
       if (owner === "table" && v === "sort") add("sort");
     }
     if (![".", ":"].includes(prev)) {

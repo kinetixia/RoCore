@@ -1,6 +1,6 @@
 # Local execution and safety
 
-Run the plugin distribution from a location you trust, separate from the project you are inspecting. The scanner reads files and never runs project modules, scripts, installers or Rojo commands. The plugin needs no network service. The standalone Luau test harness executes code from this repository and belongs in a trusted development checkout.
+Run the plugin distribution from a location you trust, separate from the project you are inspecting. The scanner reads files and never runs project modules, scripts, installers or Rojo commands. Analysis needs no network service. Standalone update checks can contact the official GitHub repository after opt-in. Read the [trust model](docs/updates.md) before enabling them. The standalone Luau test harness executes code from this repository and belongs in a trusted development checkout.
 
 ## Filesystem boundaries
 
@@ -8,7 +8,7 @@ Run the plugin distribution from a location you trust, separate from the project
 - Root `.rocoreignore` and nested `.gitignore` support common globs, directory rules, leading slashes and negation. An excluded directory is never descended. The matcher supports a subset of Git syntax. Keep sensitive data outside the project. Exclusions and redaction provide defense in depth.
 - Scans use regular-file checks, a bounded read, device and inode checks and O_NOFOLLOW when available. They do not provide isolation against concurrent hostile directory swaps, hard links to files elsewhere or filesystems with unstable file identifiers. Use a private, stable checkout. Avoid concurrent writers.
 - Cap limits include 100,000 directory entries, depth 64, 12,500 accepted inputs, 128 MB total, 1 MB per script or Rojo project, 16 MB per XML, 200,000 tokens per script, four million script tokens per review and 30,000 findings. Ignore files allow 256 KB each, 1 MB total, 5,000 rules per file and 1,024 characters per line. Large or unsupported inputs can cause an incomplete review or error. Narrow trusted inputs explicitly.
-- The XML reader supports a bounded property subset. It skips source contents, does not resolve custom entities and cannot validate an entire place file. Export individual scripts for review.
+- The XML reader supports a bounded property subset. Source analysis requires explicit opt-in. It decodes standard XML character references and CDATA without loading external resources or expanding custom entities. The limit is 2,000 embedded sources per export, 1 MB per script and the shared project budget. Unreadable sources cause an incomplete review when enabled. The reader cannot validate an entire place file.
 - Reports are local static HTML with escaped project text and a content security policy restricting scripts to the bundled filter code. The interactive list caps at 1,000 findings. Inventory and comparison sections show up to 40 entries each. CLI JSON has the full scan result.
 - Treat project paths, filenames, baseline data and any Studio output as untrusted. Never paste an unverified path into a shell. Review any instructions suggested by project content independently.
 
@@ -16,6 +16,6 @@ Run the plugin distribution from a location you trust, separate from the project
 
 The CLI may create local state under `.rocore`. Named baselines and kit exports are exclusive. Reports are replaced by an atomic same-directory rename. Source edits require `tune --apply` or `--undo` with a complete preview ID bound to the relative filename and both content hashes. During application the CLI rederives substitutions, writes inverse edits locally, rechecks the input and replaces the file. Only ordinary single-link source files qualify. Permission bits are retained on POSIX. Filesystem ACLs and extended attributes may change after replacement. A content digest detects drift and cannot authenticate the author of an edit.
 
-The MCP tools can save named baselines or a requested report, preview substitutions and return kit text. General-purpose Claude editing tools and external Studio connectors have their own permissions. Inspect changes and keep independent backups.
+The MCP tools can replace an explicitly accepted guard reference, save named baselines or a requested report, preview substitutions and return kit text. General-purpose Claude editing tools and external Studio connectors have their own permissions. Inspect changes and keep independent backups.
 
 For a security report, use a private report to the maintainer. Include the version, platform and a minimal sanitized reproduction. Exclude credentials and unpublished game source.

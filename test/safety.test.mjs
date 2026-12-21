@@ -4,6 +4,7 @@ import * as fs from "node:fs/promises";
 import {join} from "node:path";
 import { kit } from "../dist/kit.js";
 import { tune, substitutions } from "../dist/tune.js";
+import { VERSION } from "../dist/types.js";
 import { review } from "../dist/ops.js";
 import { readFileNoFollow } from "../dist/util/fsSafe.js";
 import { makeRoot, put } from "../scripts/fixture.mjs";
@@ -98,7 +99,7 @@ test("kit export does not clobber files or leak into scans",async t=>{
   const root=await makeRoot(t);
   const abs=await put(root,".rocore/kit/Scope.luau","owner");
   const {data}=await kit(undefined,root);
-  assert.equal(Object.keys(data).length,5);
+  assert.equal(Object.keys(data).length,7);
   assert.match(data.Scope,/skipped/);
   assert.equal(await fs.readFile(abs,"utf8"),"owner");
   assert.equal((await review(root)).data.scripts,0);
@@ -125,7 +126,7 @@ test("complete baselines compare by rule and file across line moves",async t=>{
   const partial=await review(root,{baseline:"v1"});
   assert.equal(partial.data.delta.absent,null);
   assert.equal(partial.hold,true);
-  await put(root,".rocore/baselines/v1.json",'{"version":"0.1.0","groups":[["a","constructor",2]]}');
+  await put(root,".rocore/baselines/v1.json",JSON.stringify({version:VERSION,embedded:false,groups:[["a","constructor",2]]}));
   await assert.rejects(review(root,{baseline:"v1"}));
 });
 test("text filtering never affects the gate",async t=>{

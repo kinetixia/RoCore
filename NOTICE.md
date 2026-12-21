@@ -1,6 +1,6 @@
 # Notices
 
-The Luau tokenizer, Rojo path mapping, ignore matching, path safety and redaction utilities include code adapted from [PlayerMind](https://github.com/kinetixia/playermind).
+The Luau tokenizer, Rojo path mapping, ignore matching, path safety, redaction and standalone update utilities include code adapted from [PlayerMind](https://github.com/kinetixia/playermind).
 
 Copyright (c) 2026 Kinetixia
 

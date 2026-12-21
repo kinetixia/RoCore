@@ -2,7 +2,15 @@
 
 **Roblox performance reviews for Claude Code and the terminal.** Find work that repeats every frame, see which caller triggered it, and check how a change affects your game. Local analysis runs on Node.js 20+ with no runtime packages, API key or background daemon.
 
-[Po polsku](docs/START-PL.md) · [Benchmarks](BENCHMARKS.md) · [Luau kit](docs/kit.md) · [Timing guide](docs/timing.md) · [Privacy](PRIVACY.md)
+[Po polsku](docs/START-PL.md) · [Benchmarks](BENCHMARKS.md) · [Luau kit](docs/kit.md) · [Timing guide](docs/timing.md) · [Updates](docs/updates.md) · [Privacy](PRIVACY.md)
+
+## New in 0.2.0
+
+- **Check edits automatically.** During `/rocore:optimize` a scoped local hook checks supported Claude edits. `/rocore:guard` compares the project with a persistent reference and shows newly affected call sites.
+- **Review Studio exports.** Opt in to embedded Luau analysis with `--embedded`. The 39 rules now cover repeated NPC path calculation, HTTP, animation loading, terrain sampling, text measurement, translucent surfaces and more.
+- **Compare playtests.** `/rocore:lab` compares 3–12 matched pairs. Review each run, its timing budget and any hitches hidden by the overall median.
+- **Control visual update rates.** DistanceBands and LatestQueue join the [seven-module Luau kit](docs/kit.md).
+- **Choose your footprint.** Optional adaptive MCP tools and opt-in standalone updates from `main`. Keep local-only operation with `ROCORE_OFFLINE=1`.
 
 ## Start with a question
 
@@ -10,9 +18,13 @@
 
 In the included [Beacon Island example](examples/README.md), a client callback at `Radar.client.luau:8` calls a shared function that walks the whole world at `Radar.luau:5`. The dashboard links the two locations, proposes tracking tagged objects and gives a check for stream-in and removal. The revised example runs the cosmetic display at 10 Hz. Its behavior is checked against the original in a standalone Luau replay.
 
-Static findings help decide what to inspect. Use a Studio recording to measure frame intervals and MicroProfiler to identify the work behind a spike. **Installing RoCore leaves the game unchanged.** It runs when called by you or Claude. There are no startup hooks, background uploads, scheduled checks or automatic game edits.
+Static findings help decide what to inspect. Use a Studio recording to measure frame intervals and MicroProfiler to identify the work behind a spike. **Installing RoCore leaves the game unchanged.** It runs when called by you or Claude. The optimization skill can check edits locally. It never writes game code through the hook. Standalone update checks run at launch only after you enable them.
 
-## Install locally
+## Install
+
+In Claude Code run `/plugin marketplace add kinetixia/RoCore` and `/plugin install rocore@rocore`. Restart Claude Code in the project directory. The marketplace tracks `main`. For a standalone install, [download the main branch](https://github.com/kinetixia/RoCore/archive/refs/heads/main.zip) or use a local build. The version in each plugin manifest identifies the code in that copy. See [installation and updates](docs/updates.md).
+
+### Local development or a downloaded ZIP
 
 Keep the extracted RoCore directory separate from the game. With Node.js 20 or newer, the checked-in `dist/` is ready to use. From the game project root run
 
@@ -27,6 +39,9 @@ To install from a local marketplace, run `/plugin marketplace add /absolute/path
 | Command | Use it to |
 | --- | --- |
 | `/rocore:optimize` | Inspect a symptom, select checks, implement requested edits with Claude and retest |
+| `/rocore:guard` | Check edits against an accepted reference, including changes in calling signals |
+| `/rocore:lab` | Check per-run budgets and compare a series of before and after captures |
+| `/rocore:updates` | Manage an explicitly requested standalone update or check the installed version |
 | `/rocore:scan` | Review repeated work and scene settings, optionally save a searchable offline report |
 | `/rocore:profile` | Get a Studio probe, inspect frame or heartbeat samples, compare two runs |
 | `/rocore:baseline` | Save a named reference before editing |
@@ -34,7 +49,9 @@ To install from a local marketplace, run `/plugin marketplace add /absolute/path
 | `/rocore:kit` | Choose a reusable Luau module and adapt it to the project |
 | `/rocore:tune` | Preview reversible value-constant substitutions in one file |
 
-The plugin exposes six local MCP tools named `rocore_scan`, `rocore_explain`, `rocore_baseline`, `rocore_profile`, `rocore_kit` and `rocore_tune`. Comparison uses the scan tool. The server takes its project root from `--root`, then `CLAUDE_PROJECT_DIR`, then its working directory. Check file counts if your editor starts it elsewhere.
+The plugin exposes eight local MCP tools named `rocore_guard`, `rocore_lab`, `rocore_scan`, `rocore_explain`, `rocore_baseline`, `rocore_profile`, `rocore_kit` and `rocore_tune`. Comparison uses the scan tool. The server takes its project root from `--root`, then `CLAUDE_PROJECT_DIR`, then its working directory. Check file counts if your editor starts it elsewhere.
+
+Set `ROCORE_TOOLS=auto` before starting Claude Code for a smaller initial catalog of `rocore_scan`, `rocore_guard` and `rocore_tools`. The selector switches between `core`, `review` (explain and baseline), `timing` (profile and lab), `code` (kit and tune) and `all`. Only that server session changes. Clients must support MCP tool-list notifications. Leave the environment variable unset for the full, static catalog. Each Opus page includes each distinct rule's advice once.
 
 ## Try it without Claude
 
@@ -44,9 +61,10 @@ From the extracted RoCore directory, run the following to review the supplied sa
 node dist/cli.js scan --root examples/island
 node dist/cli.js explain world-walk
 node scripts/demo.mjs
+node scripts/lab-demo.mjs
 ```
 
-Open `bench/demo.html` locally. For your own game, invoke the CLI from your project directory using the full path to `dist/cli.js`. Here `RC` is that path in a POSIX shell.
+Open `bench/demo.html` or `bench/lab-demo.html` locally. For your own game, invoke the CLI from your project directory using the full path to `dist/cli.js`. Here `RC` is that path in a POSIX shell.
 
 ```sh
 RC=/absolute/path/to/RoCore/dist/cli.js
@@ -61,8 +79,25 @@ The offline report at `.rocore/reports/latest.html` includes callback groups, lo
 
 - Default `--mode opus` shows nine findings with change guidance. `--mode sonnet` shows four compact entries. You can set `ROCORE_MODEL` to either name. These are output preferences. Model selection and billing remain with your client.
 - Use `--limit 1..50`, `--offset N` and `--domain cpu|memory|network|physics|render|storage|ui` to page through text. `--json` returns the full structured result. The gate and report always cover the scan scope.
-- `gate` exits 3 on HOLD, 0 on CLEAR and 1 on error. Other commands return 0 on successful execution even when the analysis says HOLD. Incomplete scans, incompatible recordings or missed timing limits hold the gate. Without a baseline it also checks all findings at or above the threshold. With a baseline it checks increases by file and rule. `high` is the default.
+- `gate`, `guard` and `lab` exit 3 on HOLD, 0 on CLEAR and 1 on error. Other commands return 0 on successful execution even when the analysis says HOLD. Incomplete scans, incompatible recordings or missed timing limits hold the gate. Without a baseline it also checks all findings at or above the threshold. With a baseline it checks increases by file and rule. `high` is the default.
 - Counts survive line moves. A rename may appear as one removal and one addition. Equal counts in a file can hide a change of site. Review the diff and use the same scope on both runs. A baseline holds counts only and requires the same RoCore version.
+
+### Guard a change
+
+```sh
+node "$RC" scan --embedded
+# After reviewing existing findings, explicitly set or replace the reference.
+node "$RC" guard --accept --embedded
+# After each edit, check progress against that reference.
+node "$RC" guard
+node "$RC" guard --json
+```
+
+`guard` alone is read-only. Initially it shows existing findings. Once you accept a complete scan it compares subsequent checks against that point, including new, edited or deleted file paths. It stores file digests, relative labels, hashed findings and ignore scope in `.rocore/guard/accepted.json`. The reference keeps its embedded scan setting on checks. Include `--embedded` again when replacing it to keep scanning inline source. A changed ignore scope or partial input holds the check and suppresses removal counts. Acceptance replaces the previous reference. Use `baseline NAME` to keep separate historical counts.
+
+The guard matches counts by file, rule, side, trigger and originating file, without line numbers. Moving an unchanged expression down a line does not introduce a warning. A change to another signal can be detected even when totals stay constant. A replacement within the same group can remain invisible. Review the diff before accepting. A CLEAR means no new high-priority sites within the current scope. A full `gate` checks all high findings.
+
+While `/rocore:optimize` is active, Claude Code can run the shipped PostToolUse hook for Edit, Write and MultiEdit. It checks Luau, project files, Studio exports and ignore changes. It returns counts only. It never accepts a checkpoint, writes to the project, or contacts an update service. Edits from the shell or external editors require an explicit check. Set `ROCORE_GUARD=off` to disable hook checks. Establish the initial reference before editing when you want regression-only results.
 
 ### Timing and regression checks
 
@@ -71,6 +106,7 @@ node "$RC" init
 node "$RC" probe client
 # Collect two recordings as explained in docs/timing.md.
 node "$RC" profile before.json --compare after.json --target 60 --report
+node "$RC" lab plan.json --report
 node "$RC" gate --baseline before-radar --file before.json --compare after.json --target 60 --max-regression 10
 ```
 
@@ -93,10 +129,10 @@ node "$RC" tune src/client/Wake.client.luau --undo REVIEW_ID
 
 ## Coverage and limits
 
-RoCore checks 25 patterns across CPU, memory, networking, physics, rendering, storage and UI. `explain` lists every rule. It follows common frame signals, fast loops, named functions, direct module calls and simple Rojo paths. It can miss dynamic dispatch, wrapper libraries, aliases, timing hidden in helpers or metatables, interpolated expressions and complex Luau syntax. Unrelated methods sharing a Roblox API name may match. Static priority describes review order.
+RoCore checks 39 patterns across CPU, memory, networking, physics, rendering, storage and UI. `explain` lists every rule. It follows common frame signals, fast loops, named functions, direct module calls and simple Rojo paths. It can miss dynamic dispatch, wrapper libraries, aliases, timing hidden in helpers or metatables, interpolated expressions and complex Luau syntax. Unrelated methods sharing a Roblox API name may match. Static priority describes review order.
 
 - Scans `.lua` and `.luau` files with common Rojo `.project.json` mappings. With no project file it assumes the standard `src/client`, `src/server`, `src/shared` template for linking. Side labels come from filename suffixes.
-- Reads selected properties of `.rbxlx` and `.rbxmx` XML. Counts explicit properties and enabled emitters or lights. Disabled effects, runtime changes and visibility matter. Embedded scripts are counted only. Export their source separately. Binary `.rbxl` and `.rbxm` inputs make the scan incomplete.
+- Reads selected properties of `.rbxlx` and `.rbxmx` XML. Counts explicit properties and enabled emitters or lights. Disabled effects, runtime changes and visibility matter. Embedded scripts are counted by default. Pass `--embedded` on scan, baseline, compare, gate or guard to inspect inline source. Locations such as `Place.rbxlx#LocalScript-2:17` refer to the script index and line inside its source. Embedded scripts are analyzed individually. Rojo cross-module linking applies to standalone files. Do not mix two exports of the same scripts in a baseline. Binary `.rbxl` and `.rbxm` inputs make the scan incomplete.
 - Respects common nested `.gitignore` patterns and a root `.rocoreignore`. Skips test directories, specs, dependencies, sensitive paths, symbolic links and plugin state. Excluded files are outside the review scope. See [security and limits](SECURITY.md).
 - Uses in-process parsing reuse with a fresh content digest each scan. A separate CLI invocation starts with an empty cache. No game code runs during analysis.
 

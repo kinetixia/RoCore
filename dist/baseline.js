@@ -21,7 +21,7 @@ export async function saveBaseline(root, name, review) {
         throw new Error("Cannot save an incomplete scan. Resolve warnings first.");
     const filename = nameOf(name) + ".json";
     const dir = await folder(root, "baselines");
-    const content = JSON.stringify({ version: VERSION, groups: groups(review.findings) });
+    const content = JSON.stringify({ version: VERSION, embedded: review.embedded, groups: groups(review.findings) });
     if (Buffer.byteLength(content) > 16000000)
         throw new Error("Baseline exceeds size limit.");
     try {
@@ -36,7 +36,7 @@ export async function saveBaseline(root, name, review) {
 export async function compare(root, name, review) {
     const filename = nameOf(name) + ".json";
     const saved = await readJson(path.join(await folder(root, "baselines", false), filename), 16000000);
-    if (!saved || saved.version !== VERSION || !Array.isArray(saved.groups) || saved.groups.length > 30000)
+    if (!saved || saved.version !== VERSION || saved.embedded !== review.embedded || !Array.isArray(saved.groups) || saved.groups.length > 30000)
         throw new Error("Missing or incompatible baseline.");
     const counts = new Map();
     for (const group of saved.groups) {

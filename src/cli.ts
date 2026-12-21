@@ -1,16 +1,24 @@
 #!/usr/bin/env node
+import { realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { launch, updateCommand } from "./updates/manager.js";
 import * as path from "node:path";
 import { review, timing, explain, type Options } from "./ops.js";
 import { probe } from "./profile.js";
 import { kit } from "./kit.js";
 import { tune } from "./tune.js";
+import { lab } from "./lab.js";
+import { guard } from "./guard.js";
 import { VERSION, type Result } from "./types.js";
 import { stripControl } from "./util/redact.js";
 import { folder } from "./util/workspace.js";
 
 const help = `RoCore ${VERSION} · Roblox performance tools
+  lab PLAN.json [--report]           compare 3–12 pairs against timing budgets
+  guard [--accept] [--embedded]      review changes or accept the current reference
+  updates status|path|enable|disable|check|apply|rollback   manage standalone updates
   init                               prepare local .rocore/imports
-  scan [--domain NAME] [--report]     review Luau and XML
+  scan [--embedded] [--domain NAME] [--report]     review Luau and XML
   baseline NAME                      save a complete, named baseline
   compare NAME [--report]            compare the project with a baseline
   gate [--baseline NAME] [--severity high|medium|low]   exit 3 on HOLD
@@ -25,13 +33,13 @@ Use --json and --root DIR on any command. Scan, compare and gate also take
 --compare B.json and --target HZ. Use --max-regression PERCENT with paired timings to check
 p95 drift (0..100). Read imports from .rocore/imports/.`;
 
-const analysis = ["mode","domain","offset","limit","report","file","compare","target","severity","maxRegression"];
+const analysis = ["embedded","mode","domain","offset","limit","report","file","compare","target","severity","maxRegression"];
 const commands: Record<string,[number,number,string[]]> = {
-  init:[0,0,[]], scan:[0,0,analysis], baseline:[1,1,["mode"]], compare:[1,1,analysis], gate:[0,0,[...analysis,"baseline"]],
+  lab:[1,1,["report"]], guard:[0,0,["accept","embedded"]], updates:[1,1,[]], init:[0,0,[]], scan:[0,0,analysis], baseline:[1,1,["mode","embedded"]], compare:[1,1,analysis], gate:[0,0,[...analysis,"baseline"]],
   explain:[0,1,[]],probe:[1,1,[]],profile:[1,1,["compare","target","report","maxRegression"]],
   kit:[0,1,["export"]],tune:[1,1,["apply","undo"]],
 };
-async function run(argv: string[]) {
+export async function run(argv: string[]) {
   if (!argv.length || argv.includes("--help") || argv[0]==="help") { console.log(help); return; }
   if (argv[0] === "--version") { console.log(VERSION); return; }
   const pos: string[] = [];
@@ -41,7 +49,7 @@ async function run(argv: string[]) {
     if (!a.startsWith("--")) { pos.push(a); continue; }
     const key = a === "--max-regression" ? "maxRegression" : a.slice(2);
     if (Object.hasOwn(opts,key)) throw new Error("Duplicate option.");
-    if (["json","report","export"].includes(key)) opts[key]=true;
+    if (["json","report","export","embedded","accept"].includes(key)) opts[key]=true;
     else {
       const arg = argv[++i];
       if (!arg || arg.startsWith("--")) throw new Error("Expected option value.");
@@ -59,6 +67,9 @@ async function run(argv: string[]) {
   const o = opts as Options;
   let result: Result;
   switch (cmd) {
+    case "updates": result=await updateCommand(root,first!); break;
+    case "lab": result=await lab(root,first!,o.report); break;
+    case "guard": result=await guard(root,{accept:opts.accept===true,embedded:o.embedded}); break;
     case "init":
       await folder(root,"imports");
       result={text:"Ready · .rocore/imports/", data:{ready:true}}; break;
@@ -74,9 +85,19 @@ async function run(argv: string[]) {
     default: result=await review(root,o);
   }
   console.log(opts.json ? JSON.stringify(result.data,null,2) : stripControl(result.text));
-  if (cmd==="gate" && result.hold) process.exitCode=3;
+  if ((cmd==="gate" || cmd==="guard" || cmd==="lab") && result.hold) process.exitCode=3;
 }
-run(process.argv.slice(2)).catch((error:Error)=>{
+async function main(argv:string[]) {
+  // Select the engine before interpreting arguments introduced in later versions.
+  if (argv[0] !== "updates" && !argv.includes("--help")) {
+    const index = argv.indexOf("--root");
+    const root = path.resolve(index >= 0 ? argv[index+1] ?? "." : ".");
+    const selected = await launch(root,"cli",false);
+    if (typeof selected.runtime?.run === "function") return selected.runtime.run(argv);
+  }
+  return run(argv);
+}
+if (process.argv[1] && realpathSync(process.argv[1])===fileURLToPath(import.meta.url)) main(process.argv.slice(2)).catch((error:Error)=>{
   console.error("RoCore · "+stripControl(error.message));
   process.exitCode=1;
 });

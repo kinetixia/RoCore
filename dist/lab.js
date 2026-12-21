@@ -1,0 +1,112 @@
+import { importData, saveReport } from "./util/workspace.js";
+import { parseCapture, summarize } from "./profile.js";
+import { render } from "./report.js";
+function object(v, keys) {
+    return !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).every(k => keys.includes(k));
+}
+function inRange(v, min, max) {
+    return typeof v === "number" && Number.isInteger(v) && v >= min && v <= max;
+}
+export function parsePlan(raw) {
+    if (!object(raw, ["v", "target", "limits", "pairs"]) || raw.v !== 1 || !Array.isArray(raw.pairs) ||
+        raw.pairs.length < 3 || raw.pairs.length > 12 || (raw.target !== undefined && !inRange(raw.target, 15, 240)))
+        throw new Error("Use a v1 lab plan with 3–12 pairs and a target of 15–240 Hz.");
+    const bounds = {
+        minSamples: [30, 10000], maxRegression: [0, 100], maxOverPct: [0, 100],
+        maxStreak: [0, 10000], maxHitches: [0, 10000], maxMemoryGrowthMb: [0, 10000000],
+    };
+    if (raw.limits !== undefined && (!object(raw.limits, Object.keys(bounds)) ||
+        !Object.entries(raw.limits).every(([k, v]) => inRange(v, ...bounds[k]))))
+        throw new Error("Invalid lab budget. Use integer thresholds.");
+    const names = new Set();
+    for (const pair of raw.pairs) {
+        if (!object(pair, ["before", "after"]))
+            throw new Error("Each pair requires before and after filenames.");
+        for (const file of [pair.before, pair.after]) {
+            if (typeof file !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}\.json$/.test(file) || names.has(file.toLowerCase()))
+                throw new Error("Each capture must be a distinct local JSON filename.");
+            names.add(file.toLowerCase());
+        }
+    }
+    return { target: raw.target ?? 60, limits: { minSamples: 100, ...raw.limits }, pairs: raw.pairs };
+}
+const round = (n) => Number(n.toFixed(2));
+function median(values) {
+    const sorted = [...values].sort((a, b) => a - b);
+    const mid = Math.floor(values.length / 2);
+    return values.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+function summary(s) {
+    const { p95, p99, rate, worst, overPct, longest, hitches, count, memoryDelta, seconds } = s;
+    return { p95, p99, rate, worst, overPct, longest, hitches, count, memoryDelta, seconds };
+}
+function assess(a, b, limits) {
+    const issues = [];
+    if (Math.min(a.count, b.count) < limits.minSamples)
+        issues.push("too few samples");
+    if (!b.within)
+        issues.push("p95 above target");
+    if (limits.maxRegression !== undefined &&
+        Math.round(b.p95 * 100) * 100 > Math.round(a.p95 * 100) * (100 + limits.maxRegression))
+        issues.push("p95 regression");
+    if (limits.maxOverPct !== undefined && b.over * 100 > limits.maxOverPct * b.count)
+        issues.push("over-budget share");
+    if (limits.maxStreak !== undefined && b.longest > limits.maxStreak)
+        issues.push("stall streak");
+    if (limits.maxHitches !== undefined && b.hitches > limits.maxHitches)
+        issues.push("hitch count");
+    if (limits.maxMemoryGrowthMb !== undefined) {
+        if (b.memoryDelta === null)
+            issues.push("memory data missing");
+        else if (b.memoryDelta > limits.maxMemoryGrowthMb)
+            issues.push("memory growth");
+    }
+    const changePct = 100 * (b.p95 / a.p95 - 1);
+    return { before: summary(a), after: summary(b), issues, changePct: round(changePct) };
+}
+export async function analyzePlan(root, plan, signal) {
+    const rows = [];
+    let reference;
+    for (const pair of plan.pairs) {
+        signal?.throwIfAborted();
+        const [a, b] = await Promise.all([pair.before, pair.after].map(async (file) => summarize(parseCapture(await importData(root, file)), plan.target)));
+        reference ??= a;
+        for (const value of [a, b]) {
+            if (reference.side !== value.side || reference.width !== value.width || reference.height !== value.height)
+                throw new Error("Incompatible lab recordings. Use the same side and viewport for every run.");
+        }
+        rows.push(assess(a, b, plan.limits));
+    }
+    if (!reference)
+        throw new Error("Empty lab plan.");
+    const group = (key) => {
+        const values = rows.map(r => r[key].p95);
+        return { p95: round(median(values)), min: Math.min(...values), max: Math.max(...values),
+            p99: round(median(rows.map(r => r[key].p99))), rate: round(median(rows.map(r => r[key].rate))),
+            hitches: rows.reduce((n, r) => n + r[key].hitches, 0) };
+    };
+    const failed = rows.filter(r => r.issues.length > 0).length;
+    return {
+        decision: failed ? "HOLD" : "CLEAR", target: plan.target, limits: plan.limits, failed,
+        side: reference.side, width: reference.width, height: reference.height, rows,
+        before: group("before"), after: group("after"),
+        medianChange: round(median(rows.map(r => 100 * (r.after.p95 / r.before.p95 - 1)))),
+        faster: rows.filter(r => r.after.p95 < r.before.p95).length,
+        slower: rows.filter(r => r.after.p95 > r.before.p95).length,
+    };
+}
+export async function lab(root, file, report = false, signal) {
+    const data = await analyzePlan(root, parsePlan(await importData(root, file)), signal);
+    const failed = data.rows.flatMap((row, i) => row.issues.length ? ["Pair " + (i + 1) + " · " + row.issues.join(", ")] : []);
+    const lines = [
+        `Lab ${data.decision} · ${data.side} · ${data.rows.length} pairs · ${data.failed} outside limits · ${data.target} Hz`,
+        `Median p95 ${data.before.p95} → ${data.after.p95} ms · median paired change ${data.medianChange}%`,
+        `${data.faster} faster / ${data.slower} slower / ${data.rows.length - data.faster - data.slower} tied. Match route, device and settings.`,
+        ...failed,
+    ];
+    signal?.throwIfAborted();
+    const saved = report ? await saveReport(root, render(undefined, undefined, undefined, data)) : undefined;
+    if (saved)
+        lines.push("Saved " + saved);
+    return { hold: data.failed > 0, data: { ...data, report: saved }, text: lines.join("\n") };
+}

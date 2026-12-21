@@ -6,6 +6,8 @@ import { readFileNoFollow } from "./util/fsSafe.js";
 const guides = {
     Cadence: "Coalesce cosmetic updates. Connect one Heartbeat to timer:step(dt). Keep gameplay timing independent.",
     FrameQueue: "Bound short non-yielding jobs per step. Check push returns, queue depth and worst-case latency.",
+    LatestQueue: "Combine disposable changes by key. Bound the number of keys flushed each step and handle capacity limits.",
+    DistanceBands: "Adjust cosmetic updates by distance with hysteresis. Forget objects on removal and keep gameplay independent.",
     Pool: "Reuse disposable effects. Specify a reset function, handle exhaustion and never share mutable state across owners.",
     Scope: "Disconnect listeners and clean up resources in reverse order. Call destroy when the owning UI or character leaves.",
     TagIndex: "Maintain a live tagged set. Tag intended objects first and verify filters and stream-out behavior."

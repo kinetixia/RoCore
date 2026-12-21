@@ -25,3 +25,11 @@ Uruchom `/rocore:baseline przed`, wprowadź zmianę i użyj `/rocore:compare prz
 Pełny raport zapiszesz poleceniem `node "/ścieżka/do/RoCore/dist/cli.js" scan --report`. Otwórz `.rocore/reports/latest.html` w katalogu gry. Raport działa offline.
 
 Jeżeli masz też PlayerMind, możesz osobno sprawdzić, czy po optymalizacji gracz nadal widzi właściwy cel i może ukończyć zadanie. Obie wtyczki działają niezależnie.
+## Nowości w 0.2.0
+
+- **Po każdej edycji** w aktywnym `/rocore:optimize` wtyczka może sprawdzić zmiany zapisane przez narzędzia edycji Claude Code. Samo sprawdzenie nie zmienia kodu. Wyłączysz je przez `ROCORE_GUARD=off`.
+- **Kontrola regresji** działa też ręcznie. Po przejrzeniu obecnych wyników użyj `guard --accept`, aby zapisać punkt odniesienia. Każde następne `guard` odnosi się do tego samego stanu. Parametr `--accept` zastępuje poprzedni punkt.
+- **Eksport ze Studio** sprawdzisz przez `scan --embedded`. Numer linii w wyniku dotyczy skryptu wewnątrz pliku XML. Obsługiwane są `.rbxlx` i `.rbxmx`.
+- **Kilka pomiarów** porównasz przez `/rocore:lab`. Przygotuj 3–12 par nagrań zgodnie z [instrukcją](timing.md). Jedno przycięcie przekraczające ustalony próg wystarczy, aby zatrzymać test mimo lepszej mediany.
+- **Mniejszy kontekst** włączysz przez `ROCORE_TOOLS=auto` przed uruchomieniem Claude Code. Sesja zacznie z trzema narzędziami, a dodatkowe grupy można włączać w miarę potrzeb. Jeśli klient nie odświeża listy narzędzi, pozostaw tryb domyślny.
+- **Aktualizacje** dla instalacji z marketplace ustaw w Claude Code. W osobnej kopii od 0.2.0 możesz użyć `node dist/cli.js updates enable`. Sprawdzenie odbywa się przy uruchomieniu, najwyżej raz na dobę. `updates rollback` przywraca poprzednią dostępną wersję i wstrzymuje automatyczne aktualizacje. Szczegóły są w [instrukcji instalacji](updates.md).

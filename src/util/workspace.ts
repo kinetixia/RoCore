@@ -7,7 +7,7 @@ import { stripControl, redact } from "./redact.js";
 export const hash = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
 export const label = (value: string) => stripControl(value.split("/").map(redact).join("/")).replace(/[\n\r\t\u202a-\u202e\u2066-\u2069]/g, " ").slice(0, 400);
 
-export async function folder(root: string, dir: "reports" | "baselines" | "imports" | "backups" | "kit", create = true) {
+export async function folder(root: string, dir: "reports" | "baselines" | "imports" | "backups" | "kit" | "guard", create = true) {
   const base = await fs.realpath(root);
   let current = base;
   for (const part of [".rocore", dir]) {

@@ -28,7 +28,7 @@ export async function saveBaseline(root: string, name: string, review: Scan) {
   if (review.partial) throw new Error("Cannot save an incomplete scan. Resolve warnings first.");
   const filename = nameOf(name) + ".json";
   const dir = await folder(root, "baselines");
-  const content = JSON.stringify({ version: VERSION, groups: groups(review.findings) });
+  const content = JSON.stringify({ version: VERSION, embedded: review.embedded, groups: groups(review.findings) });
   if (Buffer.byteLength(content) > 16000000) throw new Error("Baseline exceeds size limit.");
   try {
     await fs.writeFile(path.join(dir, filename), content, { flag: "wx", mode: 0o600 });
@@ -40,8 +40,8 @@ export async function saveBaseline(root: string, name: string, review: Scan) {
 
 export async function compare(root: string, name: string, review: Scan): Promise<Delta> {
   const filename = nameOf(name) + ".json";
-  const saved = await readJson<{version:string; groups: Group[]}>(path.join(await folder(root, "baselines", false), filename), 16000000);
-  if (!saved || saved.version !== VERSION || !Array.isArray(saved.groups) || saved.groups.length > 30000) throw new Error("Missing or incompatible baseline.");
+  const saved = await readJson<{version:string; embedded:boolean; groups: Group[]}>(path.join(await folder(root, "baselines", false), filename), 16000000);
+  if (!saved || saved.version !== VERSION || saved.embedded !== review.embedded || !Array.isArray(saved.groups) || saved.groups.length > 30000) throw new Error("Missing or incompatible baseline.");
   const counts = new Map<string, Group>();
   for (const group of saved.groups) {
     if (!Array.isArray(group) || group.length !== 3) throw new Error("Invalid baseline.");

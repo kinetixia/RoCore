@@ -29,3 +29,38 @@ The code checks Studio play mode and side. It waits once to warm up, then takes 
 ## Import contract
 
 Use UTF-8 JSON, up to 256,000 bytes. Allowed keys are `v` (1), `side` (client or server), `ms` (30 to 10,000 positive intervals of 0.01–10,000 ms), optional `beforeMb` and `afterMb`, plus integer `width` and `height` for client recordings only. Use simple filenames such as `route-2.json`. The [example captures](../examples/captures) are synthetic and demonstrate the format.
+## Repeated playtests
+
+For repeated measurements put one plan and 6–24 distinct JSON captures inside `.rocore/imports/`. The [example directory](../examples/lab/) contains three matched pairs of **synthetic** recordings. Run `node scripts/lab-demo.mjs` from the plugin checkout for an isolated example. For a real comparison, use the following shape and supply fresh measurements for each filename.
+
+```json
+{
+  "v": 1,
+  "target": 60,
+  "limits": {
+    "minSamples": 120,
+    "maxStreak": 3,
+    "maxHitches": 1,
+    "maxRegression": 5,
+    "maxMemoryGrowthMb": 8
+  },
+  "pairs": [
+    {"before":"route-a1.json","after":"route-b1.json"},
+    {"before":"route-a2.json","after":"route-b2.json"},
+    {"before":"route-a3.json","after":"route-b3.json"}
+  ]
+}
+```
+
+Run `node /path/to/RoCore/dist/cli.js lab plan.json --report` from the game root. Use `rocore_lab` with `file` set to `plan.json` through MCP. The default target is 60 Hz. The default minimum is 100 samples for each capture. All other thresholds are optional integers.
+
+| Budget | Range | Check |
+| --- | --- | --- |
+| `minSamples` | 30–10,000 | Both recordings in each pair |
+| `maxRegression` | 0–100 | Relative p95 increase in percent within each pair |
+| `maxOverPct` | 0–100 | Percentage of later intervals above the tolerated budget |
+| `maxStreak` | 0–10,000 | Longest uninterrupted series above the tolerated budget |
+| `maxHitches` | 0–10,000 | Later intervals of at least 50 ms |
+| `maxMemoryGrowthMb` | 0–10,000,000 | Later recording's memory change, missing readings also hold the check |
+
+Use 3–12 pairs. Keep sampling windows comparable because raw counts depend on duration. Each pair gets the same weight. The dashboard shows the median of each group's p95 values, the median percentage change across pairs and the number of faster, slower and tied pairs. The median of ratios can differ from the ratio of medians. A single missed limit, short run or later p95 above the absolute budget gives HOLD (exit 3). A malformed plan or mismatched viewport or side gives an error (exit 1). The program cannot verify matching hardware, route, settings or independent collection. A repeated trial helps expose variability but does not establish statistical significance.

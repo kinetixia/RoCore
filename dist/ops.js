@@ -29,7 +29,7 @@ export async function review(root, opts = {}, signal) {
     if (!hasCapture && (opts.compare !== undefined || opts.after !== undefined || opts.target !== undefined || opts.maxRegression !== undefined))
         throw new Error("A timing file or capture is required.");
     const measured = hasCapture ? await profile(root, opts) : undefined;
-    const { review: scanResult } = await scan(root, signal);
+    const { review: scanResult } = await scan(root, signal, undefined, opts.embedded);
     const { scripts, scenes, findings, warnings, partial } = scanResult;
     const counts = Object.fromEntries(severity.map(k => [k, findings.filter(f => rule(f.rule).severity === k).length]));
     let delta;
@@ -56,16 +56,18 @@ export async function review(root, opts = {}, signal) {
     }
     const visible = domain ? findings.filter(f => rule(f.rule).domain === domain) : findings;
     const selected = visible.slice(offset, offset + limit);
+    const explained = new Set();
     for (const f of selected) {
         const g = rule(f.rule);
         lines.push(`- ${g.severity} ${f.rule} · ${f.file}:${f.line} · ${f.context}${f.via ? " via " + f.via : ""}`);
-        if (mode === "opus")
+        if (mode === "opus" && !explained.has(f.rule))
             lines.push("  " + g.change);
+        explained.add(f.rule);
     }
     if (offset + limit < visible.length)
         lines.push("Next offset " + (offset + limit) + " of " + visible.length);
     if (scenes.length)
-        lines.push(`XML · ${scenes.reduce((n, s) => n + s.parts, 0)} parts. Embedded scripts excluded.`);
+        lines.push(`XML · ${scenes.reduce((n, s) => n + s.parts, 0)} parts. ${opts.embedded ? scanResult.embeddedRead + " embedded scripts examined, line numbers within each script." : "Use --embedded to inspect script sources."}`);
     lines.push("Static hints require verification. Use explain for fixes. No game code executed.");
     if (measured)
         lines.push(profileText(measured));

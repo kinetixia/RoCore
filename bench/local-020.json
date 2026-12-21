@@ -1,0 +1,174 @@
+{
+  "version": "0.2.0",
+  "node": "v24.22.3",
+  "platform": "linux-x64",
+  "corpus": {
+    "files": 1000,
+    "bytes": 1032815,
+    "oneOff": 80,
+    "perFrame": 20
+  },
+  "timings": {
+    "uncached": {
+      "medianMs": 248.79,
+      "roundsMs": [
+        181.9,
+        218.65,
+        235.54,
+        248.79,
+        249.12,
+        273.41,
+        333.04
+      ]
+    },
+    "cached": {
+      "medianMs": 117.13,
+      "roundsMs": [
+        112,
+        113.96,
+        115.26,
+        117.13,
+        118.71,
+        124.68,
+        130.44
+      ]
+    }
+  },
+  "guardTokens": 45,
+  "expanded": {
+    "hits": 60,
+    "controlsFlagged": 0
+  },
+  "previous": {
+    "version": "0.1.0",
+    "expanded": {
+      "hits": 0,
+      "controlsFlagged": 0
+    },
+    "timings": {
+      "uncached": {
+        "current": {
+          "medianMs": 221.37,
+          "roundsMs": [
+            173.07,
+            213.97,
+            217.97,
+            220,
+            221.37,
+            234.51,
+            248.61,
+            275.56,
+            354.75
+          ]
+        },
+        "prior": {
+          "medianMs": 445.81,
+          "roundsMs": [
+            365.91,
+            382.34,
+            388.35,
+            432.65,
+            445.81,
+            447.5,
+            448.2,
+            456.63,
+            484.44
+          ]
+        }
+      },
+      "cached": {
+        "current": {
+          "medianMs": 114.14,
+          "roundsMs": [
+            98.82,
+            104.19,
+            110.53,
+            113.33,
+            114.14,
+            117.54,
+            127.03,
+            135.89,
+            151.53
+          ]
+        },
+        "prior": {
+          "medianMs": 286.78,
+          "roundsMs": [
+            149.46,
+            184.72,
+            240.62,
+            286.48,
+            286.78,
+            324.88,
+            393.45,
+            509.73,
+            652.32
+          ]
+        }
+      }
+    }
+  },
+  "estimates": {
+    "method": "ceil(characters / 4), no tokenizer or billing data",
+    "noPlugin": {
+      "allFiles": 264954,
+      "keywordFiles": 28593,
+      "keywordLines": 1725
+    },
+    "plugin": {
+      "tools": 1263,
+      "autoTools": 617,
+      "skill": 792,
+      "flaggedFiles": 5904,
+      "opus": {
+        "firstPage": 289,
+        "allPages": 698,
+        "pages": 3,
+        "withCatalogSkillAndAllFlaggedFiles": 8657,
+        "withAutoSkillAndAllFlaggedFiles": 8011
+      },
+      "sonnet": {
+        "firstPage": 145,
+        "allPages": 718,
+        "pages": 5,
+        "withCatalogSkillAndAllFlaggedFiles": 8677,
+        "withAutoSkillAndAllFlaggedFiles": 8031
+      }
+    }
+  },
+  "radar": {
+    "before": {
+      "high": 4,
+      "medium": 5,
+      "low": 1
+    },
+    "after": {
+      "high": 2,
+      "medium": 4,
+      "low": 1
+    },
+    "delta": {
+      "name": "before",
+      "added": 0,
+      "absent": 3,
+      "carried": 7,
+      "rows": [
+        {
+          "file": "src/client/Radar.client.luau",
+          "rule": "remote",
+          "count": -1
+        },
+        {
+          "file": "src/shared/Radar.luau",
+          "rule": "world-walk",
+          "count": -1
+        },
+        {
+          "file": "src/client/Radar.client.luau",
+          "rule": "ui-text",
+          "count": -1
+        }
+      ]
+    }
+  }
+}

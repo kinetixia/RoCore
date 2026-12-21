@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // A single stdio transport. The project root is fixed at startup.
+import { launch } from "./updates/manager.js";
 import * as path from "node:path";
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -7,6 +8,8 @@ import { review, timing, explain, type Options } from "./ops.js";
 import { probe } from "./profile.js";
 import { tune } from "./tune.js";
 import { kit, names } from "./kit.js";
+import { lab } from "./lab.js";
+import { guard } from "./guard.js";
 import { VERSION, domains, severity, type Result } from "./types.js";
 import { stripControl, redact } from "./util/redact.js";
 
@@ -22,6 +25,7 @@ interface Tool {
 const str = (description:string, values?:readonly string[]):Field => ({ type:"string", description, maxLength:400, ...(values ? {enum:values}:{}) });
 const int = (minimum:number, maximum:number):Field => ({type:"integer", minimum, maximum});
 const report = {type:"boolean", description:"Save .rocore/reports/latest.html"};
+const embedded = {type:"boolean",description:"Inspect embedded XML script sources"};
 const profile = {
   file:str("JSON in .rocore/imports"), compare:str("Second JSON filename"),
   capture:{type:"object", description:"Probe object"}, after:{type:"object", description:"Second probe object"}, target:int(15,240),
@@ -29,16 +33,22 @@ const profile = {
 };
 function tool(name:string, description:string, properties:Record<string,Field>, required:string[], readOnlyHint:boolean, run:Tool["run"]):Tool {
   return { name:"rocore_"+name, description, inputSchema:{ type:"object",additionalProperties:false,properties,required },
-    annotations:{readOnlyHint,destructiveHint:false,openWorldHint:false,idempotentHint:readOnlyHint},run };
+    annotations:{readOnlyHint,destructiveHint:name==="guard",openWorldHint:false,idempotentHint:readOnlyHint},run };
 }
 export const tools = [
+  tool("lab","Compare 3–12 pairs from a lab plan with per-run budgets and median p95 change.",{
+    file:str("Plan JSON filename in .rocore/imports"),report,
+  },["file"],false,(root,a,signal)=>lab(root,String(a.file),a.report===true,signal)),
+  tool("guard","Check performance changes since an accepted checkpoint. Omit accept for a read-only check.",{
+    accept:{type:"boolean",description:"Explicitly replace checkpoint after review"}, embedded,
+  },[],false,(root,a,signal)=>guard(root,{accept:a.accept as boolean|undefined,embedded:a.embedded as boolean|undefined},signal)),
   tool("scan","Review Luau hot paths and scenes. Optional baseline comparison or timing input.", {
-    baseline:str("Compare to a saved name"), domain:str("Filter",domains), mode:str("Detail",["opus","sonnet"]),
+    embedded, baseline:str("Compare to a saved name"), domain:str("Filter",domains), mode:str("Detail",["opus","sonnet"]),
     offset:int(0,100000), limit:int(1,50), severity:str("Gate threshold",severity), ...profile,
   },[],false,(root,a,signal)=>review(root,a as Options,signal)),
   tool("baseline","Save a named complete scan under .rocore without overwriting.",{
-    name:str("Short baseline name"),
-  },["name"],false,(root,a,signal)=>review(root,{save:String(a.name)},signal)),
+    embedded, name:str("Short baseline name"),
+  },["name"],false,(root,a,signal)=>review(root,{save:String(a.name),embedded:a.embedded as boolean|undefined},signal)),
   tool("explain","Inspect one optimization rule or list all rule IDs.",{rule:str("Rule ID")},[],true,(_,a)=>explain(a.rule as string|undefined)),
   tool("profile","Get a read-only Studio probe or analyze one or two timing captures.", {
     probe:str("Return Luau only",["client","server"]), ...profile,
@@ -52,6 +62,27 @@ export const tools = [
   tool("kit","List reusable Luau performance modules or read one.",{name:str("Module",names)},[],true,(_,a)=>kit(a.name as string|undefined)),
   tool("tune","Preview reversible Roblox value constant substitutions. Read only.",{file:str("Relative Luau file")},["file"],true,(root,a)=>tune(root,String(a.file))),
 ];
+
+const catalogs = {
+  core: [], review:["baseline","explain"], timing:["profile","lab"], code:["kit","tune"],
+  all:tools.map(t=>t.name.slice(7)),
+};
+type Group=keyof typeof catalogs;
+export function createCatalog(adaptive=false) {
+  let group:Group="core";
+  const switcher=tool("tools","Select this session's tools. review adds baseline/explain, timing adds profile/lab, code adds kit/tune. core restores scan and guard.",{
+    group:str("Active group",Object.keys(catalogs)),
+  },["group"],false,(_,a)=>{
+    group=a.group as Group;
+    return {text:"RoCore catalog · "+group,data:{group}};
+  });
+  return {
+    adaptive,
+    group:()=>group,
+    list:()=>adaptive ?
+      [switcher,...tools.filter(t=>["rocore_scan","rocore_guard"].includes(t.name) || catalogs[group].some(n=>t.name==="rocore_"+n))] : tools,
+  };
+}
 
 function isObject(x:unknown):x is Args {return !!x && typeof x === "object" && !Array.isArray(x);}
 function valid(t:Tool, args:Args) {
@@ -68,7 +99,7 @@ function valid(t:Tool, args:Args) {
 }
 const versions=["2025-11-25","2025-06-18","2025-03-26","2024-11-05"];
 const failure=(id:unknown,code:number,message:string)=>({jsonrpc:"2.0",id,error:{code,message}});
-export async function handle(request:unknown,root:string,signal?:AbortSignal) {
+export async function handle(request:unknown,root:string,signal?:AbortSignal,catalog=createCatalog()) {
   if (!isObject(request) || request.jsonrpc!=="2.0" || typeof request.method!=="string") return failure(null,-32600,"Invalid request");
   const {id,method}=request;
   if (id===undefined) return null;
@@ -77,13 +108,13 @@ export async function handle(request:unknown,root:string,signal?:AbortSignal) {
   const ok=(result:unknown)=>({jsonrpc:"2.0",id,result});
   if (method==="initialize") return ok({
     protocolVersion: versions.includes(String(params.protocolVersion)) ? params.protocolVersion : versions[0],
-    serverInfo:{name:"rocore",version:VERSION}, capabilities:{tools:{listChanged:false}},
-    instructions:"Roblox performance. Start with rocore_scan. Static findings are review hints. Only timings measure intervals. Check the same scene after edits."
+    serverInfo:{name:"rocore",version:VERSION}, capabilities:{tools:{listChanged:catalog.adaptive}},
+    instructions:(catalog.adaptive ? "Call rocore_tools to select review, timing, code or all. " : "")+"Roblox performance. Start with rocore_scan. Static findings are review hints. Only timings measure intervals. Check the same scene after edits."
   });
   if (method==="ping") return ok({});
-  if (method==="tools/list") return ok({tools:tools.map(({run:_,...metadata})=>metadata)});
+  if (method==="tools/list") return ok({tools:catalog.list().map(({run:_,...metadata})=>metadata)});
   if (method!=="tools/call") return failure(id,-32601,"Unsupported method");
-  const t=tools.find(t=>t.name===params.name);
+  const t=catalog.list().find(t=>t.name===params.name);
   if (!t) return failure(id,-32602,"Unknown tool");
   const args=params.arguments===undefined ? {} : params.arguments;
   try {
@@ -97,6 +128,7 @@ export async function handle(request:unknown,root:string,signal?:AbortSignal) {
 }
 
 export async function serve(root:string,input:NodeJS.ReadableStream=process.stdin,output:NodeJS.WritableStream=process.stdout) {
+  const catalog=createCatalog(process.env.ROCORE_TOOLS==="auto");
   const pending=new Map<unknown,AbortController>();
   let queue=Promise.resolve(), size=0, buf="", oversized=false;
   const send=(v:object)=>output.write(JSON.stringify(v)+"\n");
@@ -118,8 +150,10 @@ export async function serve(root:string,input:NodeJS.ReadableStream=process.stdi
     queue=queue.then(async()=>{
       try {
         if (controller.signal.aborted) return;
-        const response=await handle(req,root,controller.signal);
+        const prior=catalog.group();
+        const response=await handle(req,root,controller.signal,catalog);
         if (response && !controller.signal.aborted) send(response);
+        if (prior!==catalog.group()) send({jsonrpc:"2.0",method:"notifications/tools/list_changed"});
       } catch { send(failure(null,-32603,"Internal error")); }
       finally { size-=line.length; pending.delete(id); }
     });
@@ -145,5 +179,8 @@ if (process.argv[1] && realpathSync(process.argv[1])===fileURLToPath(import.meta
   const i=process.argv.indexOf("--root");
   const base=i>=0 ? process.argv[i+1]:process.env.CLAUDE_PROJECT_DIR;
   const root=path.resolve(base && !base.includes("${")?base:process.cwd());
-  serve(root).catch(()=>{process.exitCode=1;});
+  launch(root, "server", true).then(({runtime}) => {
+    const start = typeof runtime?.serve === "function" ? runtime.serve : serve;
+    return start(root);
+  }).catch(()=>{process.exitCode=1;});
 }

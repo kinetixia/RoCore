@@ -13,6 +13,10 @@ const script = text => parseScript("x.luau","module",text);
 const analyze = text => auditScripts([script(text)],new Map()).map(f=>f.rule);
 const hot = text => "rs.Heartbeat:Connect(function()\n"+text+"\nend)";
 const cases = {
+  "path-solve":"path:ComputeAsync(a,b)", "path-create":"svc:CreatePath()", "json":"http:JSONEncode(data)", http:"http:RequestAsync(req)",
+  "animation-load":"animator:LoadAnimation(anim)","table-copy":"table.clone(t)","terrain-read":"terrain:ReadVoxels(region,4)",
+  "text-measure":"text:GetTextSize(t,s,f,v)", "descendants-clear":"list:ClearAllChildren()", "find-deep":"p:FindFirstChild('Box', true)",
+  "bind-render":"run:BindToRenderStep('HUD',1,paint)", "batch-pivot":"for _,m in pairs(t) do m:PivotTo(pos) end",
   "world-walk":"workspace:GetDescendants()", "child-list":"workspace:GetChildren()", sort:"table.sort(t)",
   clone:"v:Clone()", create:'Instance.new("Part")', connect:"p.Touched:Connect(fn)", tasks:"task.defer(fn)",
   "scan-physics":"for i=1,n do workspace:Raycast(p,d) end", "query-params":"OverlapParams.new()",
@@ -28,7 +32,7 @@ for (const [id,body] of Object.entries(cases)) test(id + " requires fast context
   assert.deepEqual(analyze("while task.wait(delaySeconds) do "+body+" end"),[]);
 });
 test("rule IDs have guidance and priorities",()=>{
-  assert.equal(Object.keys(rules).length,25);
+  assert.equal(Object.keys(rules).length,39);
   for (const id in rules) {
     const g=rule(id);
     assert.ok(g.change && g.verify && g.why && explain(id).text.includes(g.verify));

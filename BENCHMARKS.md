@@ -1,10 +1,69 @@
-# Local benchmarks · RoCore 0.1.0
+# RoCore 0.2.0 · Local benchmarks
+
+[Project measurements](bench/local-020.json) · [Luau measurements](bench/kit-020.json) · [Reproduction scripts](scripts/)
+
+## Project review
+
+Both revisions reviewed the same generated files on Linux x64 and Node.js v24.22.3. We used the original 0.1.0 distribution from commit `0c23c13` and the compiled 0.2.0 distribution. The script alternates their order for nine rounds per condition. Values below are medians. No network calls, Studio sessions or paid model requests were involved.
+
+| Task | Without RoCore | 0.1.0 | 0.2.0 |
+| --- | ---: | ---: | ---: |
+| Candidate modules found among 1,000 scripts | 100 by keyword | 20 | 20 |
+| Empty parser cache | — | 445.81 ms | 221.37 ms |
+| Unchanged project, cached parses | — | 286.78 ms | 114.14 ms |
+| Targeted sites in the new coverage fixture | — | 0 of 60 | 60 of 60 |
+| One-time controls flagged in that fixture | — | 0 of 20 | 0 of 20 |
+
+The corpus contains 1,032,815 source bytes. Both engines identify all 20 per-frame `GetDescendants` sites and skip the other 80 one-time uses. Time includes file enumeration and reading, digest computation, call analysis and the first page of output. It excludes process startup, fixture generation and all model calls. The new implementation overlaps up to eight adjacent file reads and skips decoding identical cached scripts. Elapsed time dropped by 50.3% and 60.2% in the alternating run. Single-run variability is material. A separate seven-round measurement of 0.2.0 alone gave 248.79 ms and 117.13 ms. No equivalent timing is claimed for a developer reading keyword hits.
+
+The second fixture deliberately targets new coverage. It has 20 descendant walks inside deferred callbacks, 20 path calculations on Heartbeat, 20 embedded LocalScript clone calls and 20 one-time path calculations. The comparison counts only the targeted operations. The older engine could flag the task scheduling itself. The new engine uses the explicit embedded option. These constructed cases do not establish precision on unrelated games.
+
+## Context volume with and without the plugin
+
+| Review input | Opus detail | Sonnet detail |
+| --- | ---: | ---: |
+| No plugin, matched lines and paths only | 1,725 | 1,725 |
+| No plugin, 100 complete keyword-matched files | 28,593 | 28,593 |
+| No plugin, all 1,000 complete files | 264,954 | 264,954 |
+| 0.1.0 full review | 8,670 | 8,231 |
+| 0.2.0 full catalog review | 8,657 | 8,677 |
+| 0.2.0 adaptive initial catalog review | 8,011 | 8,031 |
+| 0.2.0 first findings page alone | 289 | 145 |
+
+Each complete plugin workflow includes one serialized tools/list result, the optimization skill, all pages covering the same 20 sites, and the complete 20 files to inspect. The outputs use nine entries per Opus page and four per Sonnet page. Advice appears once per distinct rule per Opus page. The larger default catalog increases the full Sonnet estimate compared with 0.1.0. In adaptive mode the initial catalog falls from 1,263 to 617 estimated tokens. No expansion is needed for this particular scan. Additional groups, tool switches or catalog refreshes would increase the estimate.
+
+The adaptive workflow reduces estimated input by 72.0% and 71.9% compared with reading the 100 keyword-matched files. A line-only search is smaller and leaves the caller analysis open. A developer could use a different local workflow. After accepting the original project and introducing one new hot path, the read-only Guard reply alone took approximately 45 tokens.
+
+Token counts use `ceil(characters / 4)`. Claude billing can differ from these text estimates. They exclude prompts, transport overhead, other skill descriptions, model responses and additional investigation.
+
+## Luau workloads
+
+The standalone Luau 0.680 VM ran these synthetic workloads locally with `-O2`. Engine APIs are simulated. Integration of each module is explicit.
+
+| Workload | Simple approach | Integrated kit |
+| --- | ---: | ---: |
+| Select 100 marked objects from 10,000 over 600 passes | 80.1951 ms | 4.2729 ms with TagIndex |
+| Factory calls in 60 bursts of ten objects | 600 | 10 with Pool |
+| Cosmetic updates over 600 steps | 600 | 100 with Cadence |
+| Peak jobs started per step | 600 immediately | 12 over 50 steps with FrameQueue |
+| Consumer calls for disposable changes to 100 keys | 60,000 | 10,000 with LatestQueue |
+| Cosmetic refreshes for 100 objects | 60,000 | 16,000 with DistanceBands |
+
+The tag query uses nine timed rounds after warm-up with a matching checksum, excluding index setup and stream changes. LatestQueue received a new value for every key each step and flushed every sixth step. All 100 sampled windows ended with the expected values, at the cost of delayed intermediate updates. DistanceBands retained 12,000 near refreshes and used 3,000 middle and 1,000 far refreshes. The controller still evaluated 60,000 distances. The counts measure requested work. Actual packet volume, GPU time and game FPS need separate measurements.
+
+In the synthetic [lab example](examples/lab/plan.json), the median p95 improved from 24 to 15.9 ms. Pair three exceeded both the hitch and streak limits. The expected decision is HOLD. The example verifies decision logic and chart output. The recordings were invented for this test.
+
+## Reproduce 0.2.0
+
+Build with `npm ci` and `npm test`. Run `npm run test:luau` and `npm run bench:luau` with Luau on PATH or in `LUAU_BIN`. Use `npm run bench` for current-only measurements. To compare versions, extract a trusted checkout of 0.1.0 with its compiled dist folder and run `node scripts/bench.mjs /path/to/old/RoCore`. This imports JavaScript from that directory. Use only a verified distribution. Each run replaces the corresponding 0.2.0 results file. Use `node scripts/lab-demo.mjs` to generate the example comparison dashboard.
+
+## Archive · RoCore 0.1.0
 
 This release includes three reproducible experiments. The results describe a generated Luau project and synthetic workloads in a standalone Luau VM. No Claude API calls, live Roblox servers or Studio rendering sessions were used.
 
 [Raw project measurements](bench/local-010.json) · [Raw Luau measurements](bench/kit-010.json) · [Fixture](examples/README.md)
 
-## 1. Reviewing a project with and without RoCore
+### 1. Reviewing a project with and without RoCore
 
 The task is to inspect every `GetDescendants` call that runs each frame. The generator creates 1,000 modules (1,032,815 source bytes). Exactly 100 contain the call. Of those, 80 invoke the helper once and 20 attach it to Heartbeat. The test asserts the exact flagged file list.
 
@@ -36,7 +95,7 @@ Compared with reading all keyword-matched files, the two complete RoCore workflo
 
 A keyword-only result is smaller than either complete workflow. Here it does not show how the helper is invoked. A capable developer or model could request narrower excerpts or use other local tools. No universal savings percentage follows from this benchmark.
 
-## 2. Luau workloads with and without kit modules
+### 2. Luau workloads with and without kit modules
 
 Tests use the official standalone Luau 0.680 CLI built locally in release mode, commit `e190754565fd9aae95d81007902fe184193b0689`, with `-O2`. The comparison uses in-memory tables and mock services. Installing the plugin alone does not change game performance. Each measured variant explicitly integrates the indicated module.
 
@@ -51,7 +110,7 @@ The selection benchmark alternates execution order over nine rounds after warmin
 
 Pool counts only calls to the test factory. It retains objects between bursts. Cadence deliberately accepts less frequent visual updates. FrameQueue uses a 12-job cap and a generous time allowance so the job cap dominates. Deferring the final job increases its latency. None of these counts measures FPS, memory in MB or bytes sent.
 
-## 3. Beacon Island before and after a radar change
+### 3. Beacon Island before and after a radar change
 
 The original static review contains **10 findings** (4 high, 5 medium, 1 low). Replacing the two radar scripts and integrating Scope, TagIndex and Cadence leaves **7** (2 high, 4 medium, 1 low). Three previous sites are no longer flagged. No new sites appear. The revised callback goes through a timer, so the analyzer alone cannot establish what it now does.
 
@@ -59,7 +118,7 @@ The Luau replay separately executes both radar clients with mocked Roblox servic
 
 Both JSON timing files in `examples/captures/` are invented test data. They exercise percentile math, chart rendering and comparisons. They are unrelated to the performance of the two radar implementations. A real device and a controlled Studio playtest are required for an FPS result.
 
-## Reproduce
+### Reproduce 0.1.0 in the original checkout
 
 From the repository root with Node.js 20+ and the Luau executable available on PATH or via `LUAU_BIN`, run
 

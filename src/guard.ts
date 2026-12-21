@@ -1,0 +1,84 @@
+import * as path from "node:path";
+import { scan } from "./scan/index.js";
+import { readJson, writeJsonAtomic } from "./util/fsSafe.js";
+import { folder, hash } from "./util/workspace.js";
+import { VERSION, type Finding, type Result } from "./types.js";
+import { rule } from "./rules.js";
+
+type Stamp = [string,string];
+interface Reference {
+  version: string;
+  embedded: boolean;
+  scope: string;
+  files: Stamp[];
+  keys: string[];
+}
+const limit = 16_000_000;
+const digest = (v: unknown) => typeof v === "string" && /^[a-f0-9]{64}$/.test(v);
+function key(f: Finding) {
+  // Ignore line number churn. A move onto a different signal or originating
+  // file must still be reviewed, even if rule totals have stayed constant.
+  return hash(JSON.stringify([f.file,f.rule,f.side,f.context.replace(/^\d+ /,""),f.via?.replace(/:\d+$/,"")]));
+}
+async function previous(root: string) {
+  let dir: string;
+  try { dir = await folder(root,"guard",false); }
+  catch(e) { if ((e as NodeJS.ErrnoException).code==="ENOENT") return null; throw e; }
+  const r = await readJson<Reference>(path.join(dir,"accepted.json"),limit);
+  if (!r) return null;
+  if (r.version !== VERSION || typeof r.embedded !== "boolean" || !digest(r.scope) ||
+      !Array.isArray(r.keys) || r.keys.length>30000 || !r.keys.every(digest) ||
+      !Array.isArray(r.files) || r.files.length>12500 ||
+      !r.files.every(x=>Array.isArray(x) && x.length===2 && typeof x[0]==="string" && x[0].length<=400 &&
+        !/[\u0000-\u001f\u007f]/.test(x[0]) && digest(x[1])) || new Map(r.files).size!==r.files.length)
+    throw new Error("Invalid or incompatible guard checkpoint. Review the project before accepting a new one.");
+  return r;
+}
+
+export async function guard(root:string, opts:{accept?:boolean; embedded?:boolean}={}, signal?:AbortSignal):Promise<Result> {
+  const prior = opts.accept ? null : await previous(root);
+  const embedded = opts.embedded ?? prior?.embedded ?? false;
+  const {review, fingerprints, scope} = await scan(root,signal,undefined,embedded);
+  signal?.throwIfAborted();
+  const files = [...fingerprints.entries()];
+  const keys = review.findings.map(key);
+  if (opts.accept) {
+    if (review.partial) throw new Error("Incomplete review. Previous checkpoint preserved.");
+    const checkpoint:Reference = {version:VERSION,embedded,scope,files,keys};
+    if (Buffer.byteLength(JSON.stringify(checkpoint))>limit-1) throw new Error("Checkpoint too large.");
+    const directory = await folder(root,"guard");
+    signal?.throwIfAborted();
+    await writeJsonAtomic(path.join(directory,"accepted.json"),checkpoint,false);
+    return {text:`Guard checkpoint accepted · ${files.length} files · ${keys.length} existing findings. Future checks keep this reference.`,
+      data:{accepted:true,files:files.length,existing:keys.length,embedded}};
+  }
+  const changedScope = !!prior && prior.scope !== scope;
+  const complete = !review.partial && !changedScope;
+  const old = new Map(prior?.files);
+  const touched = files.filter(([name,id])=>old.get(name)!==id).map(([name])=>name);
+  const deleted = complete ? [...old.keys()].filter(name=>!fingerprints.has(name)) : [];
+  const counts = new Map<string,number>();
+  for (const k of prior?.keys ?? []) counts.set(k,(counts.get(k)??0)+1);
+  const added = review.findings.filter((_,i)=>{
+    const k=keys[i]!, n=counts.get(k)??0;
+    if (!n) return true;
+    counts.set(k,n-1);
+    return false;
+  });
+  const absent = complete && prior ? [...counts.values()].reduce((a,b)=>a+b,0) : null;
+  const high = added.filter(f=>rule(f.rule).severity==="high").length;
+  const hold = !complete || high>0;
+  const lines=[
+    `Guard ${hold?"HOLD":"CLEAR"} · ${high} high / ${added.length} ${prior?"new":"current"} · ${files.length} files`,
+    prior ? `${touched.length} added or edited · ${complete?deleted.length:"unknown"} deleted · ${absent??"unknown"} findings gone`
+      : "No checkpoint. Review current findings before running guard --accept.",
+    ...(changedScope?["Ignore rules or embedded coverage changed. Review scope before accepting."]:[]),
+    ...review.warnings.slice(0,2),
+    ...added.slice(0,5).map(f=>`- ${f.rule} · ${f.file}:${f.line} · ${f.context}${f.via?" via "+f.via:""}`),
+  ];
+  if (added.length>5) lines.push("Use guard --json for all locations.");
+  return {hold,text:lines.join("\n"),data:{
+    decision:hold?"HOLD":"CLEAR",hasReference:!!prior,embedded,partial:review.partial,changedScope,
+    touched:prior?touched:null,deleted:prior && complete?deleted:null,added,high,absent,warnings:review.warnings,
+  }};
+}

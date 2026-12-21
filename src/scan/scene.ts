@@ -1,11 +1,44 @@
-// Small, bounded reader for Studio XML property subsets. Never expand entities,
-// parse scripts or keep instance names and asset IDs.
+// Small bounded reader for Studio XML. Never follow external references.
+// Extract source text only on request. Do not retain asset IDs or instance names.
 import type { Scene, Finding } from "../types.js";
 type Item = { type: string; line: number; props: Map<string, string> };
 const part = new Set(["Part", "MeshPart", "SpawnLocation", "UnionOperation", "WedgePart", "TrussPart", "Seat", "VehicleSeat", "CornerWedgePart"]);
 const lights = new Set(["PointLight", "SpotLight", "SurfaceLight"]);
-export function inspectScene(file: string, text: string) {
-  const scene: Scene = {file, instances: 0, parts: 0, unanchored: 0, shadows: 0, emitters: 0, particlesPerSecond: 0, lights: 0, scripts: 0};
+const scriptType = /^(LocalScript|ModuleScript|Script)$/;
+export interface Embedded { kind: string; source: string; line: number }
+function sourceText(raw: string): string {
+  const builtins = new Map(Object.entries({amp:"&",lt:"<",gt:">",quot:'"',apos:"'"}));
+  const parts: string[] = [];
+  if (raw.length > 2000000) throw new Error("Source too long");
+  for (let i=0; i<raw.length;) {
+    if (raw.startsWith("<![CDATA[",i)) {
+      const end=raw.indexOf("]]>",i+9);
+      if (end < 0) throw new Error("Incomplete source");
+      parts.push(raw.slice(i+9,end));
+      i=end+3;
+    } else {
+      const next = raw.indexOf("<",i);
+      if (next === i) throw new Error("Unexpected markup in source");
+      const end = next < 0 ? raw.length : next;
+      parts.push(raw.slice(i,end).replace(/&(?:([a-z]+|#\d{1,7}|#x[\da-fA-F]{1,6});)?/g,(_,key:string)=>{
+        if (builtins.has(key)) return builtins.get(key)!;
+        if (!key?.startsWith("#")) throw new Error("Unsupported entity");
+        const n = Number(key.slice(1).replace(/^x/,"0x"));
+        if (!n || n>0x10ffff || (n>=0xd800 && n<=0xdfff)) throw new Error("Invalid character");
+        return String.fromCodePoint(n);
+      }));
+      i=end;
+    }
+  }
+  const value = parts.join("").replace(/\r\n?/g,"\n");
+  if (Buffer.byteLength(value)>1000000) throw new Error("Oversized embedded script");
+  return value;
+}
+
+export function inspectScene(file: string, text: string, embedded = false) {
+  const sources: Embedded[] = [];
+  let sourceAt = 0, translucentAt = 0, invisibleAt = 0;
+  const scene: Scene = {file, instances: 0, parts: 0, unanchored: 0, shadows: 0, emitters: 0, particlesPerSecond: 0, lights: 0, scripts: 0, translucent: 0, invisibleColliders: 0};
   const findings: Finding[] = [];
   const fail = (): never => { throw new Error("Unsupported, incomplete or oversized Roblox XML."); };
   const tags: string[] = [], items: Item[] = [];
@@ -20,9 +53,18 @@ export function inspectScene(file: string, text: string) {
     if (part.has(type)) {
       scene.parts++;
       if (props.get("Anchored") === "false") { scene.unanchored++; dynamicAt ||= line; }
+      const transparency = Number(props.get("Transparency") ?? 0);
+      if (transparency > 0 && transparency < 1) { scene.translucent++; translucentAt ||= line; }
+      if (transparency === 1 && props.get("CanCollide") === "true") { scene.invisibleColliders++; invisibleAt ||= line; }
       if (props.get("CastShadow") === "true") { scene.shadows++; shadowsAt ||= line; }
     }
-    if (/^(LocalScript|ModuleScript|Script)$/.test(type)) scene.scripts++;
+    if (scriptType.test(type)) {
+      scene.scripts++;
+      if (embedded && props.has("Source")) {
+        if (sources.length >= 2000) fail();
+        sources.push({kind:type, source:props.get("Source")!,line});
+      }
+    }
     if (type === "ParticleEmitter" && props.get("Enabled") !== "false") {
       scene.emitters++;
       const n = Number(props.get("Rate") ?? 0);
@@ -57,7 +99,12 @@ export function inspectScene(file: string, text: string) {
     if (tag.startsWith("/")) {
       if (tags.pop() !== name || tag !== "/" + name) fail();
       if (tags.at(-1) === "Properties" && prop) {
-        if (["Rate", "Enabled", "Shadows", "Anchored", "CastShadow"].includes(prop) && raw.length < 50) items.at(-1)?.props.set(prop, raw.trim());
+        const current = items.at(-1);
+        if (embedded && prop === "Source" && current && scriptType.test(current.type)) {
+          if (current.props.has(prop)) fail();
+          current.props.set(prop, sourceText(text.slice(sourceAt, pos)));
+        }
+        if (["Rate", "Enabled", "Shadows", "Anchored", "CastShadow", "Transparency", "CanCollide"].includes(prop) && raw.length < 50) items.at(-1)?.props.set(prop, raw.trim());
         prop = "";
       }
       if (name === "Item") count(items.pop()!);
@@ -76,6 +123,7 @@ export function inspectScene(file: string, text: string) {
         if (empty) count(item);
         else items.push(item);
       } else if (tags.at(-1) === "Properties") {
+        sourceAt = end + 1;
         prop = empty ? "" : /\sname\s*=\s*["'](\w+)["']/.exec(tag)?.[1] ?? "";
       }
       if (!empty) tags.push(name);
@@ -88,5 +136,7 @@ export function inspectScene(file: string, text: string) {
   if (scene.shadows >= 500) flag("shadow-parts", shadowsAt, scene.shadows + " explicit shadow casters");
   if (shadowLights >= 8) flag("shadow-lights", lightsAt, shadowLights + " shadow lights");
   if (scene.particlesPerSecond >= 500) flag("particles", particlesAt, Math.round(scene.particlesPerSecond) + " configured particles/s");
-  return { scene, findings };
+  if (scene.translucent >= 100) flag("transparent-parts", translucentAt, scene.translucent + " partially transparent parts");
+  if (scene.invisibleColliders >= 100) flag("unseen-colliders", invisibleAt, scene.invisibleColliders + " invisible colliders");
+  return { scene, findings, sources };
 }
