@@ -14,7 +14,7 @@
 
 ## Instalacja
 
-Zainstaluj **Node.js 20 lub nowszy**. Otwórz **Claude Code** w folderze projektu Roblox ze skryptami Luau na dysku. W projekcie Rojo wtyczka wykorzysta mapowanie plików do śledzenia wywołań między skryptami.
+Zainstaluj **Node.js 20 lub nowszy**. Otwórz **Claude Code** w folderze projektu Roblox. Jeśli skrypty masz tylko w Studio, nie musisz ich eksportować. Otwórz grę w Studio, wejdź w **Assistant > ... > Settings > MCP Servers** i włącz **Enable Studio as MCP server**. W projekcie Rojo wtyczka wykorzysta mapowanie plików do śledzenia wywołań między skryptami.
 
 ```text
 /plugin marketplace add kinetixia/RoCore
@@ -47,6 +47,7 @@ Po      ███                  100
 | Co chcesz sprawdzić? | Polecenie |
 | --- | --- |
 | Od czego zacząć, gdy gra się zacina? | `/rocore:optimize` |
+| Czy Studio ma otwarty ten projekt i jak płynnie teraz działa? | `/rocore:studio` |
 | Jak zapisać stan przed poprawką? | `/rocore:baseline przed` |
 | Co zmieniło się od tamtego skanu? | `/rocore:compare przed` |
 | Czy ostatnia edycja dodała kosztowne wywołania? | `/rocore:guard` |
@@ -78,6 +79,10 @@ Po przejrzeniu wyników możesz w terminalu zapisać punkt odniesienia przez `gu
 Do sprawdzenia skryptów osadzonych w plikach `.rbxlx` i `.rbxmx` użyj `scan --embedded`. Numer linii odnosi się do kodu wewnątrz skryptu. [Przewodnik po terminalu](guide.md#guard-a-change) zawiera pełne polecenia.
 
 </details>
+
+## Razem z PlayerMind
+
+PlayerMind przechodzi w Studio wybraną ścieżkę gracza. RoCore sam znajduje ten test i dopisuje do niego pomiar płynności, więc widać, przy którym kroku gra zwalnia. [Scenariusze testów w Studio](https://github.com/kinetixia/PlayerMind/blob/main/docs/STUDIO-TESTS-PL.md) prowadzą przez test solo, multiplayer i mobile obiema wtyczkami.
 
 ## Dalej
 

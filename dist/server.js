@@ -10,12 +10,15 @@ import { tune } from "./tune.js";
 import { kit, names } from "./kit.js";
 import { lab } from "./lab.js";
 import { guard } from "./guard.js";
+import { studio, actions } from "./studio/ops.js";
+import { sources } from "./studio/project.js";
 import { VERSION, domains, severity } from "./types.js";
 import { stripControl, redact } from "./util/redact.js";
 const str = (description, values) => ({ type: "string", description, maxLength: 400, ...(values ? { enum: values } : {}) });
 const int = (minimum, maximum) => ({ type: "integer", minimum, maximum });
 const report = { type: "boolean", description: "Save .rocore/reports/latest.html" };
 const embedded = { type: "boolean", description: "Inspect embedded XML script sources" };
+const source = str("Read scripts from the folder or the open Studio place. Default folder, or studio when it has no scripts", sources);
 const profile = {
     file: str("JSON in .rocore/imports"), compare: str("Second JSON filename"),
     capture: { type: "object", description: "Probe object" }, after: { type: "object", description: "Second probe object" }, target: int(15, 240),
@@ -30,15 +33,18 @@ export const tools = [
         file: str("Plan JSON filename in .rocore/imports"), report,
     }, ["file"], false, (root, a, signal) => lab(root, String(a.file), a.report === true, signal)),
     tool("guard", "Check performance changes since an accepted checkpoint. Omit accept for a read-only check.", {
-        accept: { type: "boolean", description: "Explicitly replace checkpoint after review" }, embedded,
-    }, [], false, (root, a, signal) => guard(root, { accept: a.accept, embedded: a.embedded }, signal)),
+        accept: { type: "boolean", description: "Explicitly replace checkpoint after review" }, embedded, source,
+    }, [], false, (root, a, signal) => guard(root, { accept: a.accept, embedded: a.embedded, source: a.source }, signal)),
     tool("scan", "Rank Luau and scene work. Choose a next step from callbacks, optional baseline and timing evidence.", {
-        embedded, baseline: str("Compare to a saved name"), domain: str("Filter", domains), mode: str("Detail", ["opus", "sonnet"]),
+        embedded, source, baseline: str("Compare to a saved name"), domain: str("Filter", domains), mode: str("Detail", ["opus", "sonnet"]),
         offset: int(0, 100000), limit: int(1, 50), severity: str("Gate threshold", severity), ...profile,
     }, [], false, (root, a, signal) => review(root, a, signal)),
     tool("baseline", "Save a named complete scan under .rocore without overwriting.", {
-        embedded, name: str("Short baseline name"),
-    }, ["name"], false, (root, a, signal) => review(root, { save: String(a.name), embedded: a.embedded }, signal)),
+        embedded, source, name: str("Short baseline name"),
+    }, ["name"], false, (root, a, signal) => review(root, { save: String(a.name), embedded: a.embedded, source: a.source }, signal)),
+    tool("studio", "Find the open Roblox Studio place (detect) or measure frame timing in its running playtest (measure). Reads only. Timing joins an open PlayerMind run.", {
+        action: str("Default detect", actions), side: str("Default client", ["client", "server"]), place: str("Place name, place ID or studio ID when several are open"), target: int(15, 240),
+    }, [], false, (root, a, signal) => studio(root, a, signal)),
     tool("explain", "Inspect one optimization rule or list all rule IDs.", { rule: str("Rule ID") }, [], true, (_, a) => explain(a.rule)),
     tool("profile", "Get a read-only Studio probe or analyze one or two timing captures.", {
         probe: str("Return Luau only", ["client", "server"]), ...profile,
@@ -54,13 +60,13 @@ export const tools = [
     tool("tune", "Preview reversible Roblox value constant substitutions. Read only.", { file: str("Relative Luau file") }, ["file"], true, (root, a) => tune(root, String(a.file))),
 ];
 const catalogs = {
-    core: [], review: ["baseline", "explain"], timing: ["profile", "lab"], code: ["kit", "tune"],
+    core: [], review: ["baseline", "explain"], timing: ["studio", "profile", "lab"], code: ["kit", "tune"],
     all: tools.map(t => t.name.slice(7)),
 };
 export function createCatalog(adaptive = false) {
     let group = "core";
     let pinned = false;
-    const switcher = tool("tools", "Select this session's tools. review adds baseline/explain, timing adds profile/lab, code adds kit/tune. core restores scan and guard.", {
+    const switcher = tool("tools", "Select this session's tools. review adds baseline/explain, timing adds studio/profile/lab, code adds kit/tune. core restores scan and guard.", {
         group: str("Active group", Object.keys(catalogs)),
     }, ["group"], false, (_, a) => {
         group = a.group;

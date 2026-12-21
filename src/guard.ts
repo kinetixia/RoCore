@@ -1,9 +1,9 @@
 import { decide, describe } from "./decision.js";
 import * as path from "node:path";
-import { scan } from "./scan/index.js";
+import { readProject, type Source } from "./studio/project.js";
 import { readJson, writeJsonAtomic } from "./util/fsSafe.js";
 import { folder, hash } from "./util/workspace.js";
-import { VERSION, type Finding, type Result } from "./types.js";
+import { RULE_SET, type Finding, type Result } from "./types.js";
 import { rule } from "./rules.js";
 
 type Stamp = [string,string];
@@ -27,7 +27,7 @@ async function previous(root: string) {
   catch(e) { if ((e as NodeJS.ErrnoException).code==="ENOENT") return null; throw e; }
   const r = await readJson<Reference>(path.join(dir,"accepted.json"),limit);
   if (!r) return null;
-  if (r.version !== VERSION || typeof r.embedded !== "boolean" || !digest(r.scope) ||
+  if (r.version !== RULE_SET || typeof r.embedded !== "boolean" || !digest(r.scope) ||
       !Array.isArray(r.keys) || r.keys.length>30000 || !r.keys.every(digest) ||
       !Array.isArray(r.files) || r.files.length>12500 ||
       !r.files.every(x=>Array.isArray(x) && x.length===2 && typeof x[0]==="string" && x[0].length<=400 &&
@@ -36,16 +36,16 @@ async function previous(root: string) {
   return r;
 }
 
-export async function guard(root:string, opts:{accept?:boolean; embedded?:boolean}={}, signal?:AbortSignal):Promise<Result> {
+export async function guard(root:string, opts:{accept?:boolean; embedded?:boolean; source?:Source}={}, signal?:AbortSignal):Promise<Result> {
   const prior = opts.accept ? null : await previous(root);
   const embedded = opts.embedded ?? prior?.embedded ?? false;
-  const {review, fingerprints, scope} = await scan(root,signal,undefined,embedded);
+  const {review, fingerprints, scope} = await readProject(root,{embedded,source:opts.source},signal);
   signal?.throwIfAborted();
   const files = [...fingerprints.entries()];
   const keys = review.findings.map(key);
   if (opts.accept) {
     if (review.partial) throw new Error("Incomplete review. Previous checkpoint preserved.");
-    const checkpoint:Reference = {version:VERSION,embedded,scope,files,keys};
+    const checkpoint:Reference = {version:RULE_SET,embedded,scope,files,keys};
     if (Buffer.byteLength(JSON.stringify(checkpoint))>limit-1) throw new Error("Checkpoint too large.");
     const directory = await folder(root,"guard");
     signal?.throwIfAborted();
@@ -74,7 +74,7 @@ export async function guard(root:string, opts:{accept?:boolean; embedded?:boolea
     `Guard ${hold?"HOLD":"CLEAR"} · ${high} high / ${added.length} ${prior?"new":"current"} · ${files.length} files`,
     prior ? `${touched.length} added or edited · ${complete?deleted.length:"unknown"} deleted · ${absent??"unknown"} findings gone`
       : "No checkpoint. Review current findings before running guard --accept.",
-    ...(changedScope?["Ignore rules or embedded coverage changed. Review scope before accepting."]:[]),
+    ...(changedScope?["Ignore rules, embedded coverage or the script source changed. Review scope before accepting."]:[]),
     ...(added.length || !complete || review.frequencyNotes?.length ? [describe(decision,true)] : []),
     ...review.warnings.slice(0,2),
     ...(review.frequencyNotes ?? []).slice(0,2),

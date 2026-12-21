@@ -16,7 +16,7 @@
 
 ## Install
 
-With **Node.js 20+** installed, open **Claude Code** in your Roblox project. RoCore reads scripts on disk and uses Rojo mappings to follow calls between files.
+With **Node.js 20+** installed, open **Claude Code** in your Roblox project. RoCore reads scripts on disk and uses Rojo mappings to follow calls between files. If your scripts exist only in Roblox Studio, open the place, [turn on its MCP server](docs/timing.md#connect-roblox-studio) and scan. No export needed.
 
 ```text
 /plugin marketplace add kinetixia/RoCore
@@ -25,7 +25,7 @@ With **Node.js 20+** installed, open **Claude Code** in your Roblox project. RoC
 
 Restart Claude Code and run **`/rocore:scan`**. You'll get a prioritized review with file locations, callers and a suggested next check. Ask for an offline report to save it to `.rocore/reports/latest.html`.
 
-[Local installation](docs/guide.md#choose-a-project) · [Studio setup](docs/timing.md#capture) · [Automatic updates](docs/updates.md)
+[Local installation](docs/guide.md#choose-a-project) · [Studio setup](docs/timing.md#connect-roblox-studio) · [Automatic updates](docs/updates.md)
 
 ## Example
 
@@ -66,6 +66,7 @@ To reproduce the separate replay, install the standalone Luau CLI, put it on you
 | --- | --- |
 | Which calls repeat inside a frame or loop? | [`/rocore:scan`](docs/guide.md#run-a-scan) |
 | What should I investigate first when a scene stutters? | [`/rocore:optimize`](docs/guide.md#read-the-result) |
+| Which place is open in Studio, and how fast does it run right now? | [`/rocore:studio`](docs/timing.md#measure-from-claude-code) |
 | Did an edit introduce more work? | [`/rocore:guard`](docs/guide.md#guard-a-change) |
 | Did frame times improve on the same route? | [`/rocore:profile`](docs/timing.md#interpret-the-numbers) |
 | Do repeated playtests meet my performance limits? | [`/rocore:lab`](docs/timing.md#repeated-playtests) |
@@ -80,7 +81,7 @@ Use these names after `/rocore:` in Claude Code.
 | --- | --- |
 | Investigate a symptom or review the project | `scan` · `optimize` |
 | Save a reference and check for regressions | `baseline` · `compare` · `guard` |
-| Compare Studio captures and timing budgets | `profile` · `lab` |
+| Find the open place, measure a playtest and compare captures | `studio` · `profile` · `lab` |
 | Review Luau modules and preview constant substitutions | `kit` · `tune` |
 | Check your installation | `updates` |
 
@@ -96,6 +97,10 @@ Use these names after `/rocore:` in Claude Code.
 
 > [!TIP]
 > Run `/rocore:baseline before-radar` before editing, then `/rocore:compare before-radar` afterward. Use `/rocore:profile` to see whether frame times changed.
+
+## Together with PlayerMind
+
+[PlayerMind](https://github.com/kinetixia/PlayerMind) plays a journey in Studio and checks whether a player can finish it. With both plugins installed, `rocore_studio` finds that run by itself and adds frame timing to it. You see which step of the game was slow, on which device and with how many players. Each plugin also works alone.
 
 ## Documentation
 

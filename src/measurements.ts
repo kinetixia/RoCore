@@ -52,15 +52,17 @@ export function measured(c: Measurements, durationMs: number) {
   return {revision:c.revision, conditions:c.conditions, cpuMs:c.cpuMs, gpuMs:c.gpuMs, networkKbps:c.networkKbps, queueP95Ms:c.queueP95Ms, spans, details};
 }
 type Sample = ReturnType<typeof measured> & {seconds:number; memoryDelta:number|null};
+/** Effects and streaming move the instance count slightly between runs of the same scene. */
 export function compatible(a: Sample, b: Sample) {
   const x = a.conditions, y = b.conditions;
   if (!x && !y) return true;
   return !!x && !!y && x.scene === y.scene && x.device === y.device && x.settings === y.settings &&
-    x.players === y.players && x.instances === y.instances && Math.abs(a.seconds-b.seconds) <= .1*Math.max(a.seconds,b.seconds);
+    x.players === y.players && Math.abs(x.instances-y.instances) <= .05*Math.max(x.instances,y.instances) && Math.abs(a.seconds-b.seconds) <= .1*Math.max(a.seconds,b.seconds);
 }
 export function changes(a: Sample,b: Sample) {
   const lines: string[] = [];
   if (!a.conditions || !b.conditions) lines.push("Conditions unverified. Check scene, device, settings, population and recording duration.");
+  if (a.conditions && b.conditions && a.conditions.instances !== b.conditions.instances) lines.push(`Instances ${a.conditions.instances} → ${b.conditions.instances}`);
   for (const k of [...channels,"memoryDelta"] as const) {
     const x = a[k], y = b[k];
     if (x != null && y != null && y>x) lines.push(`Higher ${k} · ${x} → ${y}`);

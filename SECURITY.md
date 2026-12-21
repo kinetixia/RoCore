@@ -12,6 +12,13 @@ Run the plugin distribution from a location you trust, separate from the project
 - Reports are local static HTML with escaped project text and a content security policy restricting scripts to the bundled filter code. The interactive list caps at 1,000 findings. Inventory and comparison sections show up to 40 entries each. CLI JSON has the full scan result.
 - Treat project paths, filenames, baseline data and any Studio output as untrusted. Never paste an unverified path into a shell. Review any instructions suggested by project content independently.
 
+## Studio connection
+
+- The launcher is used only from Roblox's standard install location. A project cannot configure another program. The child process gets a minimal environment without tokens or keys.
+- Only Luau that ships with RoCore is sent. It contains no text from the project, tool arguments or a model. The scripts read properties and return data. A timing probe runs only in a playing Studio session.
+- Replies are size-limited and checked field by field. Script text is verified by length and two checksums. Names are cleaned before they appear in paths. A Studio version that does not accept a `studio_id` is refused, so the wrong window is never read.
+- Files exchanged with PlayerMind are read without following links and accepted only with the expected fields and ranges. Anyone who can edit the project folder can still forge local evidence.
+
 ## Write operations
 
 The CLI may create local state under `.rocore`. Named baselines and kit exports are exclusive. Reports are replaced by an atomic same-directory rename. Source edits require `tune --apply` or `--undo` with a complete preview ID bound to the relative filename and both content hashes. During application the CLI rederives substitutions, writes inverse edits locally, rechecks the input and replaces the file. Only ordinary single-link source files qualify. Permission bits are retained on POSIX. Filesystem ACLs and extended attributes may change after replacement. A content digest detects drift and cannot authenticate the author of an edit.

@@ -1,6 +1,22 @@
 # Measure a change in Studio
 
-## Capture
+## Connect Roblox Studio
+
+RoCore uses the MCP server that comes with Roblox Studio on Windows and macOS. Open your place, then **Assistant**, **... > Settings > MCP Servers** (**Manage MCP Servers** in older versions), and turn on **Enable Studio as MCP server**. Run `/rocore:studio` to check that RoCore finds the place. This doesn't work from Claude on the web, because Studio runs on your computer.
+
+## Measure from Claude Code
+
+1. Start a playtest and go to the moment you want to measure.
+2. Run `/rocore:studio measure`. It times the client for about five seconds. Ask for the server side separately.
+3. Change one thing, repeat the same route and compare the two files with `/rocore:profile`.
+
+Each capture is saved in `.rocore/imports/` with the place, device, graphics quality, player count, instance count and a hash of the running code. Pairs with other conditions are refused. The instance count may differ by 5%. A scan with source `studio` has the same code hash, so matched profiler spans can raise the priority of a finding.
+
+When PlayerMind has a live run open, a summary also goes to `.rocore/playtests/` and joins that run. A simulated phone changes the screen and input. Measure on a real phone before judging mobile performance.
+
+This connection was tested against a simulated Studio and the official Luau runtime. It still needs a check in Roblox Studio itself. If it fails, use the manual steps below.
+
+## Capture by hand
 
 1. Pick a specific route and repeatable input. Record the device, target Hz, graphics quality, player count, resolution, camera position, warm-up and streaming state outside the JSON. Keep cold-start tests separate from steady-state ones.
 2. Run `node /path/to/RoCore/dist/cli.js init` in the game project. Run the same CLI with `probe client` to print the Luau probe. Use `probe server` for Heartbeat intervals. Read the snippet before running it.

@@ -1,4 +1,6 @@
-export const VERSION = "0.5.0";
+export const VERSION = "0.6.0";
+/** The release that last changed rules or call tracing. Saved references stay valid until this moves. */
+export const RULE_SET = "0.5.0";
 export const severity = ["high", "medium", "low"] as const;
 export type Severity = typeof severity[number];
 export const domains = ["cpu", "memory", "network", "physics", "render", "storage", "ui"] as const;
@@ -33,6 +35,8 @@ export interface Scene {
 }
 export interface Scan {
   revision?: string;
+  /** Set when the scripts came from an open Studio place. */
+  studio?: { name: string; placeId?: number; reason: string };
   version: string;
   embedded: boolean;
   embeddedRead: number;

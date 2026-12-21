@@ -22,6 +22,16 @@ Use `/rocore:scan` for a review or describe a symptom to `/rocore:optimize`. Ask
 
 > My radar stutters when new islands stream in. Find the repeated work and show me how to check target selection before I change anything.
 
+### Scan an open Studio place
+
+```sh
+node "$RC" studio                       # which place is open, and does it match the folder
+node "$RC" scan --source studio         # review its scripts without exporting them
+node "$RC" studio measure --side client # time the running playtest
+```
+
+A folder without scripts or scene XML uses Studio by itself. `--source studio` or `--source folder` decides explicitly, also for `baseline`, `compare`, `gate` and `guard`. Paths under `studio/` name instances. Disabled scripts and package folders are skipped. References from the folder and from Studio are kept apart. Set `ROCORE_STUDIO=off` to prevent any connection.
+
 ### Read the result
 
 | Field | What to check |
@@ -46,6 +56,7 @@ The scanner follows stable typed aliases and local callback references. A helper
 | `/rocore:lab` | Check per-run budgets and compare a series of before and after captures |
 | `/rocore:updates` | Manage an explicitly requested standalone update or check the installed version |
 | `/rocore:scan` | Review repeated work and scene settings, optionally save a searchable offline report |
+| `/rocore:studio` | Find the open Studio place, compare its code with the folder, time a running playtest |
 | `/rocore:profile` | Get a Studio probe, inspect frame or heartbeat samples, compare two runs |
 | `/rocore:baseline` | Save a named reference before editing |
 | `/rocore:compare` | Count new, retained and missing findings against that reference |
@@ -54,9 +65,9 @@ The scanner follows stable typed aliases and local callback references. A helper
 
 ### Configure the MCP server
 
-The plugin exposes eight local MCP tools named `rocore_guard`, `rocore_lab`, `rocore_scan`, `rocore_explain`, `rocore_baseline`, `rocore_profile`, `rocore_kit` and `rocore_tune`. Comparison uses the scan tool. The server takes its project root from `--root`, then `CLAUDE_PROJECT_DIR`, then its working directory. Check file counts if your editor starts it elsewhere.
+The plugin exposes nine local MCP tools named `rocore_guard`, `rocore_studio`, `rocore_lab`, `rocore_scan`, `rocore_explain`, `rocore_baseline`, `rocore_profile`, `rocore_kit` and `rocore_tune`. Comparison uses the scan tool. The server takes its project root from `--root`, then `CLAUDE_PROJECT_DIR`, then its working directory. Check file counts if your editor starts it elsewhere.
 
-Set `ROCORE_TOOLS=auto` before starting Claude Code for a smaller initial catalog of `rocore_scan`, `rocore_guard` and `rocore_tools`. The selector switches between `core`, `review` (explain and baseline), `timing` (profile and lab), `code` (kit and tune) and `all`. Only that server session changes. Clients must support MCP tool-list notifications. Leave the environment variable unset for the full, static catalog. Each Opus page includes each distinct rule's advice once.
+Set `ROCORE_TOOLS=auto` before starting Claude Code for a smaller initial catalog of `rocore_scan`, `rocore_guard` and `rocore_tools`. The selector switches between `core`, `review` (explain and baseline), `timing` (studio, profile and lab), `code` (kit and tune) and `all`. Only that server session changes. Clients must support MCP tool-list notifications. Leave the environment variable unset for the full, static catalog. Each Opus page includes each distinct rule's advice once.
 
 ## Try it without Claude
 

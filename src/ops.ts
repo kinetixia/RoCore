@@ -1,5 +1,5 @@
 import { decide, describe } from "./decision.js";
-import { scan } from "./scan/index.js";
+import { readProject, type Source } from "./studio/project.js";
 import { rule, rules } from "./rules.js";
 import { saveBaseline, compare, type Delta } from "./baseline.js";
 import { severity, domains, type Result } from "./types.js";
@@ -9,7 +9,7 @@ import { render } from "./report.js";
 
 export interface Options extends ProfileArgs {
   embedded?: boolean; mode?: string; domain?: string; offset?: number; limit?: number; report?: boolean;
-  save?: string; baseline?: string; severity?: string;
+  source?: Source; save?: string; baseline?: string; severity?: string;
 }
 export function explain(id?: string): Result {
   if (!id) return { text: Object.entries(rules).map(([k,g]) => `${k} · ${g.domain} · ${g.title}`).join("\n"), data: rules };
@@ -33,7 +33,7 @@ export async function review(root: string, opts: Options = {}, signal?: AbortSig
   const hasCapture = opts.file !== undefined || opts.capture !== undefined;
   if (!hasCapture && (opts.compare !== undefined || opts.after !== undefined || opts.target !== undefined || opts.maxRegression !== undefined)) throw new Error("A timing file or capture is required.");
   const measured = hasCapture ? await profile(root, opts) : undefined;
-  const { review: scanResult } = await scan(root, signal, undefined, opts.embedded);
+  const { review: scanResult } = await readProject(root, { embedded: opts.embedded, source: opts.source }, signal);
   const { scripts, scenes, findings, warnings, partial } = scanResult;
   const counts = Object.fromEntries(severity.map(k => [k, findings.filter(f => rule(f.rule).severity === k).length]));
   let delta: Delta | undefined;
@@ -43,8 +43,10 @@ export async function review(root: string, opts: Options = {}, signal?: AbortSig
   const blocking = delta ? delta.rows.reduce((n, d) => n + (d.count > 0 && blocks(d.rule) ? d.count : 0),0) : findings.filter(f => blocks(f.rule)).length;
   const over = measured && !(measured.b ?? measured.a).within;
   const hold = !!(partial || blocking || over || measured?.regression?.exceeded || measured?.warning);
+  const { studio } = scanResult;
   const lines = [
     `RoCore · ${scripts} scripts / ${scenes.length} scenes · ${counts.high} high, ${counts.medium} medium, ${counts.low} low`,
+    ...(studio ? [`Read from Studio · ${studio.name} · ${studio.reason}. Script text stays in memory. Paths under studio/ name instances.`] : []),
     `Gate ${hold ? "HOLD" : "CLEAR"} · ${blocking} ${delta ? "new " : ""}findings at ${severity[cutoff]} or above${partial?" · INCOMPLETE":""}${over ? " · p95 above target" : ""}${measured?.warning ? " · incompatible captures" : ""}${measured?.regression?.exceeded ? " · p95 regression" : ""}`,
     ...(scanResult.frequencyNotes ?? []).slice(0, 3),
     ...warnings.slice(0, 3).map(s=>"- " + s),

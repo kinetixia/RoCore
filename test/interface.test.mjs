@@ -27,7 +27,7 @@ test("manifest, version, skill inventory and server agree",async ()=>{
   assert.equal((await json("package.json")).version,p.version);
   assert.equal(p.mcpServers.rocore.args[0],"${CLAUDE_PLUGIN_ROOT}/dist/server.js");
   const skills=await readdir("skills");
-  assert.equal(skills.length,10);
+  assert.equal(skills.length,11);
   for(const name of skills) {
     const s=await readFile("skills/"+name+"/SKILL.md","utf8");
     assert.ok(s.startsWith("---\nname: "+name+"\ndescription: "));
@@ -38,7 +38,7 @@ test("MCP initialize, tool schema, invalid messages and docs",async ()=>{
   assert.equal(init.result.protocolVersion,"2025-03-26");
   assert.equal(init.result.serverInfo.version,VERSION);
   const list=(await handle(rpc(2,"tools/list"),".")).result.tools;
-  assert.equal(list.length,8);
+  assert.equal(list.length,9);
   for (const t of list) {
     assert.ok(t.name.startsWith("rocore_") && t.description && !t.run);
     assert.equal(t.inputSchema.additionalProperties,false);

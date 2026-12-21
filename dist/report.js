@@ -96,7 +96,6 @@ function runTable(l) {
     const max = Math.max(...l.rows.flatMap(r => [r.before.p95, r.after.p95]), 1000 / l.target);
     const bar = (value, color) => `<rect x="0" y="0" height="10" width="${100 * value / max}" fill="${color}" rx="1"/>`;
     const rows = l.rows.map((r, i) => `<article>
-  <p>Comparability · ${l.comparability}</p>
   <h3>Pair ${i + 1} <span>${r.changePct > 0 ? "+" : ""}${r.changePct}% p95</span></h3>
   <svg width="100%" height="42" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="Before and after p95">
     ${bar(r.before.p95, "#8fbaff")}<g transform="translate(0 14)">${bar(r.after.p95, r.issues.length ? "#ff9475" : "#6ce9bb")}</g>
@@ -115,6 +114,7 @@ function runTable(l) {
   <h2>Runs <span>${l.side} · ${l.width ? l.width + " × " + l.height + " · " : ""}${l.target} Hz</span></h2>
   <p>${l.faster} faster · ${l.slower} slower · ${l.rows.length - l.faster - l.slower} tied. Blue shows the earlier run. The line marks one frame at the target rate. The absolute p95 check allows 5% tolerance.</p>
   <code>${Object.entries(l.limits).map(([k, v]) => esc(k) + " " + v).join(" · ")}</code>
+  <p>Comparability · ${l.comparability}</p>
   ${rows.join("")}<p>Each pair has the same weight. Check route, device, graphics and player count separately. A short memory change cannot establish a leak.</p></section>`;
 }
 export function render(scan, delta, profile, lab, decision) {

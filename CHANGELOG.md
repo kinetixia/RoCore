@@ -1,5 +1,16 @@
 # Changes
 
+## 0.6.0
+
+- Added `/rocore:studio`, `rocore_studio` and CLI `studio`. RoCore finds the open Roblox Studio place for the project and shows which scripts differ from the folder.
+- Review a game without exporting scripts. Scan, baseline, compare, gate and guard accept Studio as the source. A folder without scripts uses it by itself. Script text is never written to disk.
+- Measure a running playtest in one step. The capture carries the device, player count, graphics quality, instance count and a hash of the running code.
+- Work with PlayerMind 0.15.0. Timing measured during its live run joins that run.
+- Baselines and guard checkpoints from 0.5.0 stay valid. They now depend on the rules instead of the release number.
+- Paired captures accept a 5% difference in instance count. Effects and streaming change it slightly between runs.
+- The Studio probe no longer names an old version, and the lab report shows comparability once.
+- The Studio connection was tested against a simulated Studio and the official Luau runtime. It still needs a check in Roblox Studio itself.
+
 ## 0.5.0
 
 - Follow stable typed declarations, alias chains and function references. Distinguish RunService signals from custom signals and uncertain emitters.

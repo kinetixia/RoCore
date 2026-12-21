@@ -1,9 +1,9 @@
 import { decide, describe } from "./decision.js";
 import * as path from "node:path";
-import { scan } from "./scan/index.js";
+import { readProject } from "./studio/project.js";
 import { readJson, writeJsonAtomic } from "./util/fsSafe.js";
 import { folder, hash } from "./util/workspace.js";
-import { VERSION } from "./types.js";
+import { RULE_SET } from "./types.js";
 import { rule } from "./rules.js";
 const limit = 16_000_000;
 const digest = (v) => typeof v === "string" && /^[a-f0-9]{64}$/.test(v);
@@ -25,7 +25,7 @@ async function previous(root) {
     const r = await readJson(path.join(dir, "accepted.json"), limit);
     if (!r)
         return null;
-    if (r.version !== VERSION || typeof r.embedded !== "boolean" || !digest(r.scope) ||
+    if (r.version !== RULE_SET || typeof r.embedded !== "boolean" || !digest(r.scope) ||
         !Array.isArray(r.keys) || r.keys.length > 30000 || !r.keys.every(digest) ||
         !Array.isArray(r.files) || r.files.length > 12500 ||
         !r.files.every(x => Array.isArray(x) && x.length === 2 && typeof x[0] === "string" && x[0].length <= 400 &&
@@ -36,14 +36,14 @@ async function previous(root) {
 export async function guard(root, opts = {}, signal) {
     const prior = opts.accept ? null : await previous(root);
     const embedded = opts.embedded ?? prior?.embedded ?? false;
-    const { review, fingerprints, scope } = await scan(root, signal, undefined, embedded);
+    const { review, fingerprints, scope } = await readProject(root, { embedded, source: opts.source }, signal);
     signal?.throwIfAborted();
     const files = [...fingerprints.entries()];
     const keys = review.findings.map(key);
     if (opts.accept) {
         if (review.partial)
             throw new Error("Incomplete review. Previous checkpoint preserved.");
-        const checkpoint = { version: VERSION, embedded, scope, files, keys };
+        const checkpoint = { version: RULE_SET, embedded, scope, files, keys };
         if (Buffer.byteLength(JSON.stringify(checkpoint)) > limit - 1)
             throw new Error("Checkpoint too large.");
         const directory = await folder(root, "guard");
@@ -75,7 +75,7 @@ export async function guard(root, opts = {}, signal) {
         `Guard ${hold ? "HOLD" : "CLEAR"} · ${high} high / ${added.length} ${prior ? "new" : "current"} · ${files.length} files`,
         prior ? `${touched.length} added or edited · ${complete ? deleted.length : "unknown"} deleted · ${absent ?? "unknown"} findings gone`
             : "No checkpoint. Review current findings before running guard --accept.",
-        ...(changedScope ? ["Ignore rules or embedded coverage changed. Review scope before accepting."] : []),
+        ...(changedScope ? ["Ignore rules, embedded coverage or the script source changed. Review scope before accepting."] : []),
         ...(added.length || !complete || review.frequencyNotes?.length ? [describe(decision, true)] : []),
         ...review.warnings.slice(0, 2),
         ...(review.frequencyNotes ?? []).slice(0, 2),

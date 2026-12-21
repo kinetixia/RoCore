@@ -9,6 +9,7 @@ import { kit } from "./kit.js";
 import { tune } from "./tune.js";
 import { lab } from "./lab.js";
 import { guard } from "./guard.js";
+import { studio } from "./studio/ops.js";
 import { VERSION, type Result } from "./types.js";
 import { stripControl } from "./util/redact.js";
 import { folder } from "./util/workspace.js";
@@ -22,6 +23,8 @@ const help = `RoCore ${VERSION} · Roblox performance tools
   baseline NAME                      save a complete, named baseline
   compare NAME [--report]            compare the project with a baseline
   gate [--baseline NAME] [--severity high|medium|low]   exit 3 on HOLD
+  studio [detect] [--place NAME|ID]  find the open Studio place and compare its code
+  studio measure [--side client|server] [--target 60]   time a running playtest
   explain [RULE]                     guidance and verification steps
   probe client|server                print read-only Studio timing Luau
   profile FILE.json [--compare B.json] [--target 60] [--report]
@@ -31,11 +34,11 @@ const help = `RoCore ${VERSION} · Roblox performance tools
 Use --json and --root DIR on any command. Scan, compare and gate also take
 --mode opus|sonnet, --offset N, --limit 1..50, --file FILE.json with optional
 --compare B.json and --target HZ. Use --max-regression PERCENT with paired timings to check
-p95 drift (0..100). Read imports from .rocore/imports/.`;
+p95 drift (0..100). Scan, baseline, compare, gate and guard take --source folder|studio. Read imports from .rocore/imports/.`;
 
-const analysis = ["embedded","mode","domain","offset","limit","report","file","compare","target","severity","maxRegression"];
+const analysis = ["source","embedded","mode","domain","offset","limit","report","file","compare","target","severity","maxRegression"];
 const commands: Record<string,[number,number,string[]]> = {
-  lab:[1,1,["report"]], guard:[0,0,["accept","embedded"]], updates:[1,1,[]], init:[0,0,[]], scan:[0,0,analysis], baseline:[1,1,["mode","embedded"]], compare:[1,1,analysis], gate:[0,0,[...analysis,"baseline"]],
+  lab:[1,1,["report"]], guard:[0,0,["accept","embedded","source"]], studio:[0,1,["side","place","target"]], updates:[1,1,[]], init:[0,0,[]], scan:[0,0,analysis], baseline:[1,1,["mode","embedded","source"]], compare:[1,1,analysis], gate:[0,0,[...analysis,"baseline"]],
   explain:[0,1,[]],probe:[1,1,[]],profile:[1,1,["compare","target","report","maxRegression"]],
   kit:[0,1,["export"]],tune:[1,1,["apply","undo"]],
 };
@@ -69,7 +72,8 @@ export async function run(argv: string[]) {
   switch (cmd) {
     case "updates": result=await updateCommand(root,first!); break;
     case "lab": result=await lab(root,first!,o.report); break;
-    case "guard": result=await guard(root,{accept:opts.accept===true,embedded:o.embedded}); break;
+    case "guard": result=await guard(root,{accept:opts.accept===true,embedded:o.embedded,source:o.source}); break;
+    case "studio": result=await studio(root,{action:first,...opts}); break;
     case "init":
       await folder(root,"imports");
       result={text:"Ready · .rocore/imports/", data:{ready:true}}; break;
