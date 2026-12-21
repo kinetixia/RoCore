@@ -1,17 +1,17 @@
 {
   "format": 1,
   "name": "rocore",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "files": [
     {
       "path": ".claude-plugin/marketplace.json",
       "bytes": 312,
-      "sha256": "6da3339751cf3c67249551c36bd626c2fb5a5eb670e8602252d942e9496b99ce"
+      "sha256": "6c223b3143f36c8fffa379035180811296f5c3af70d49c1b425d4c41879be4de"
     },
     {
       "path": ".claude-plugin/plugin.json",
       "bytes": 517,
-      "sha256": "0fabded7ca6a5e669b97fc439a5537a47b0a8ed02c1d380611250e24459eaaf9"
+      "sha256": "79700e0d7d1b8c7de31e28c18a3af488865de9491bc002ceafe87368a6d24ff6"
     },
     {
       "path": "LICENSE",
@@ -130,8 +130,8 @@
     },
     {
       "path": "dist/studio/detect.js",
-      "bytes": 4436,
-      "sha256": "4bdbbac9bc8af15e1cb1d65ad9558d29615b9e99498764e966c88bf13c07e76b"
+      "bytes": 4580,
+      "sha256": "16edf5e88ab335f2b0beee78551f6ede7b39e2b38d9ea40ce37a67eae0107a1c"
     },
     {
       "path": "dist/studio/luau.js",
@@ -145,13 +145,13 @@
     },
     {
       "path": "dist/studio/project.js",
-      "bytes": 3268,
-      "sha256": "2c499d53f6bb5eb774c892cd1f4ca129045b03c5cdacb72bcb24ac8702a0b242"
+      "bytes": 3333,
+      "sha256": "d6d3f50d3c9d99a96549d960aaf39abbf0ee320fb24feec68cbd6a8ce7ae99d5"
     },
     {
       "path": "dist/studio/session.js",
-      "bytes": 17533,
-      "sha256": "8a584ac404d67b9f6c56531cc1246cbc3410a42e0f5d9ca23acaecae60fe7ecc"
+      "bytes": 18782,
+      "sha256": "dfec457999b2b0cd6552f38085486592d2f2e571bc29bdb090df58c2a72844f3"
     },
     {
       "path": "dist/tune.js",
@@ -161,7 +161,7 @@
     {
       "path": "dist/types.js",
       "bytes": 313,
-      "sha256": "353716f66f6f72b3048895ef4405091f0111df44d555270a0c023c6a8ca19565"
+      "sha256": "bf8f622947d0f0f858393eb9d57fe9dbd894611e793eba1eefbde44d99979745"
     },
     {
       "path": "dist/updates/manager.js",
@@ -236,7 +236,7 @@
     {
       "path": "package.json",
       "bytes": 897,
-      "sha256": "6463fb092ce831b87371ee732231168fd5e7a4a49149ba5e2561097e4572d062"
+      "sha256": "2247dce7a1e9353e08aa5e217e8d7a1f506c598c14fb55163c88e6460eca73db"
     },
     {
       "path": "skills/baseline/SKILL.md",

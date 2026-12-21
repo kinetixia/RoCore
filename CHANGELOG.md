@@ -1,5 +1,12 @@
 # Changes
 
+## 0.6.1
+
+- Wait until all open Studio windows have reported before choosing one. The first answer can miss the right place.
+- Read the place ID from the window name, where current Studio versions put it, and ignore windows without a place.
+- Read scripts in smaller steps so that Studio freezes for a shorter time in large games.
+- Fixed the Studio tests with `LUAU_BIN`. They used simulated answers instead of the Luau runtime. The read-only Studio scripts now pass in it, and a test fails if the runtime is skipped.
+
 ## 0.6.0
 
 - Added `/rocore:studio`, `rocore_studio` and CLI `studio`. RoCore finds the open Roblox Studio place for the project and shows which scripts differ from the folder.

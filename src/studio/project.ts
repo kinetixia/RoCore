@@ -32,7 +32,7 @@ export async function choose(studio: Studio, root: string, wanted?: string, sign
   await scan(root, signal, undefined, false, found);
   const local: LocalProject = { folder: path.basename(path.resolve(root)), ...rojoIdentity(found.projects), scripts: found.scripts };
   const lists = new Map<string,ScriptList>();
-  const open = await studio.instances();
+  const open = await studio.instances(list => wanted === undefined && list.some(x => x.id === s.studio));
   const kept = wanted ?? (s.studio && open.some(x => x.id === s.studio) ? s.studio : undefined);
   const choice = await chooseStudio(open, local, async id => {
     const list = await studio.list(id);

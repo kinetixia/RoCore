@@ -17,11 +17,18 @@ delete process.env.ROCORE_STUDIO;
 afterEach(() => { setLauncher(undefined); resetSessions(); });
 
 async function open(t, studios, extra = {}) {
-  const dir = await makeRoot(t), file = join(dir, "world.json"), log = join(dir, "log");
+  const dir = await makeRoot(), file = join(dir, "world.json"), log = join(dir, "log");
   const world = { studios, log, ...extra };
   const save = () => fs.writeFile(file, JSON.stringify(world));
+  t.after(async () => {
+    const asked = (await fs.readFile(log, "utf8").catch(() => "")).includes("-- Read-only");
+    const real = !!(await fs.stat(log + ".vm").catch(() => null));
+    await fs.rm(dir, { recursive: true, force: true });
+    // Without this check a lost LUAU_BIN would quietly fall back to the JavaScript answers.
+    if (process.env.LUAU_BIN) assert.equal(asked, real, "the scripts ran outside the Luau VM");
+  });
   await save();
-  setLauncher({ command: process.execPath, args: [resolve("scripts/fake-studio.mjs"), file] });
+  setLauncher({ command: process.execPath, args: [resolve("scripts/fake-studio.mjs"), file, process.env.LUAU_BIN ?? ""], settle: 5 });
   return { world, save, calls: async () => (await fs.readFile(log, "utf8").catch(() => "")).trim().split("\n").filter(Boolean).map(l => JSON.parse(l)) };
 }
 const island = async () => Promise.all([
