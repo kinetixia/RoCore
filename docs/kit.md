@@ -1,6 +1,6 @@
 # Integrating the Luau kit
 
-Run `kit --export` through the [CLI](../README.md) to stage all eight modules in `.rocore/kit/`. Existing copies are skipped. Review and copy the ones you need into a mapped directory, for example `src/shared`. The following snippets assume that directory becomes `ReplicatedStorage.Shared`. Give each resource an owner and test shutdown and repeated creation.
+Run `kit --export` through the [CLI](guide.md#edits-and-reusable-modules) to stage all eight modules in `.rocore/kit/`. Existing copies are skipped. Review and copy the ones you need into a mapped directory, for example `src/shared`. The following snippets assume that directory becomes `ReplicatedStorage.Shared`. Give each resource an owner and test shutdown and repeated creation.
 
 ## FrameBudget and FrameQueue
 
