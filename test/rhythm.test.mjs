@@ -35,6 +35,25 @@ test("a steady spike has a period, random and constant frames do not",()=>{
   assert.ok(alarms<=2,alarms+" of 50");
 });
 
+test("fast loops with uneven work are found, whichever way they keep time",()=>{
+  const timer = (line,every) => ({file:"a.luau",line,side:"client",every,sure:true,work:[]});
+  const loops = [timer(1,.2),timer(2,.25),timer(3,.33),timer(4,.5)];
+  for (const spawned of [false,true]) for (const [line,every] of [[2,250],[4,500]]) {
+    const ms = [];
+    for (let clock=0, due=100, i=0; clock<12000;) {
+      let dt = 16.4+rnd();
+      if (clock>=due) { dt += 15+rnd()*40; due = clock+(spawned ? 0 : dt)+every; }
+      // Another hitch swallows a beat and moves all later ones.
+      if (++i===200) dt += 120;
+      clock += dt;
+      ms.push(Number(dt.toFixed(1)));
+    }
+    const r = findRhythm(ms);
+    assert.ok(r,`${every} ${spawned}`);
+    assert.equal(matchTimers(r,loops,"client")[0].line,line,JSON.stringify(r));
+  }
+});
+
 test("timers are matched by interval, same side first",()=>{
   const r = findRhythm(frames({every:1000}));
   const timer = (line,every,side="client") => ({file:"a.luau",line,side,every,sure:true,work:[]});

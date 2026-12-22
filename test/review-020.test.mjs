@@ -5,7 +5,6 @@ import path from "node:path";
 import {spawnSync} from "node:child_process";
 import {review} from "../dist/ops.js";
 import {guard} from "../dist/guard.js";
-import {afterEdit} from "../dist/hook.js";
 import {handle} from "../dist/server.js";
 import {lab,parsePlan} from "../dist/lab.js";
 import {makeRoot,put,client} from "../scripts/fixture.mjs";
@@ -133,25 +132,6 @@ test("guard checks embedded coverage, ignore drift and malformed metadata",async
   assert.ok((await guard(root)).data.changedScope);
   await put(root,".rocore/guard/accepted.json","{}");
   await assert.rejects(guard(root),/Invalid/);
-});
-test("hook ignores unrelated events and returns counts only",async t=>{
-  const root=await makeRoot(t);
-  const event=(file_path,tool_name="Edit")=>({hook_event_name:"PostToolUse",tool_name,tool_input:{file_path}});
-  await put(root,"private.luau",fast("v:Clone()"));
-  for(const e of [null,event("../other.lua"),event(".rocore/kit/Foo.luau"),event("README.md"),event("private.luau","Read")]) {
-    assert.equal(await afterEdit(e,root),undefined);
-  }
-  const msg=await afterEdit(event("private.luau"),root);
-  assert.match(msg,/HOLD/);
-  assert.doesNotMatch(msg,/private|Clone/);
-  await assert.rejects(fs.stat(path.join(root,".rocore")));
-  for (const setting of ["on","off"]) {
-    const out=spawnSync(process.execPath,["dist/hook.js"],{input:JSON.stringify(event("private.luau")),encoding:"utf8",
-      env:{...process.env,CLAUDE_PROJECT_DIR:root,ROCORE_GUARD:setting}});
-    assert.equal(out.status,0);
-    if(setting==="on") assert.match(JSON.parse(out.stdout).hookSpecificOutput.additionalContext,/HOLD/);
-    else assert.equal(out.stdout,"");
-  }
 });
 test("guard through CLI and MCP",async t=>{
   const root=await makeRoot(t);

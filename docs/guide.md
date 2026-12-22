@@ -51,17 +51,13 @@ The scanner follows stable typed aliases and local callback references. A helper
 
 | Command | Use it to |
 | --- | --- |
-| `/rocore:optimize` | Inspect a symptom, select checks, implement requested edits with Claude and retest |
-| `/rocore:guard` | Check edits against an accepted reference, including changes in calling signals |
-| `/rocore:lab` | Check per-run budgets and compare a series of before and after captures |
-| `/rocore:updates` | Manage an explicitly requested standalone update or check the installed version |
-| `/rocore:scan` | Review repeated work and scene settings, optionally save a searchable offline report |
-| `/rocore:studio` | Find the open Studio place, compare its code with the folder, time a running playtest |
-| `/rocore:profile` | Get a Studio probe, inspect frame or heartbeat samples, compare two runs |
-| `/rocore:baseline` | Save a named reference before editing |
-| `/rocore:compare` | Count new, retained and missing findings against that reference |
+| `/rocore:optimize` | Inspect a symptom, select checks, implement requested edits with Claude and retest. Previews reversible value-constant substitutions |
+| `/rocore:scan` | Review repeated work and scene settings, save an offline report, see what recent edits added, save and compare named references |
+| `/rocore:profile` | Find the open Studio place, time a running playtest, compare two recordings or a whole series |
 | `/rocore:kit` | Choose a reusable Luau module and adapt it to the project |
-| `/rocore:tune` | Preview reversible value-constant substitutions in one file |
+| `/rocore:updates` | See how your copy gets new versions |
+
+Before 0.8.0 these were eleven commands. `guard`, `baseline` and `compare` are now part of `scan`, `studio` and `lab` are part of `profile`, and `tune` is part of `optimize`. The MCP tools and the terminal commands keep their names.
 
 ### Configure the MCP server
 
@@ -113,7 +109,17 @@ node "$RC" guard --json
 
 The guard matches counts by file, rule, side, trigger and originating file, without line numbers. Moving an unchanged expression down a line does not introduce a warning. A change to another signal can be detected even when totals stay constant. A replacement within the same group can remain invisible. Review the diff before accepting. A CLEAR means no new high-priority sites within the current scope. A full `gate` checks all high findings.
 
-While `/rocore:optimize` is active, Claude Code can run the shipped PostToolUse hook for Edit, Write and MultiEdit. It checks Luau, project files, Studio exports and ignore changes. It returns counts only. It never accepts a checkpoint, writes to the project, or contacts an update service. Edits from the shell or external editors require an explicit check. Set `ROCORE_GUARD=off` to disable hook checks. Establish the initial reference before editing when you want regression-only results.
+### Edits are checked by themselves
+
+In Claude Code, RoCore runs around Edit, Write and MultiEdit without any command. Before the first edit of a session it saves an automatic reference to `.rocore/guard/auto.json`. After an edit it reports findings that the reference doesn't have, each one once. When Claude is about to finish and a new high-priority finding is still open, RoCore asks once to look at it. The messages hold counts and rule names, never paths or code. `guard` then shows the locations and says which reference it used.
+
+- A checkpoint you accepted always comes first. RoCore never replaces it and saves no automatic reference next to it.
+- A new session starts from the project as it is then. Findings you left in an earlier session become part of the reference.
+- Scripts edited directly in Studio are not read by the hook. If such an edit touches loops, frame events or remotes to all players, RoCore asks Claude to scan Studio before finishing.
+- Edits from the shell or another editor are seen with the next edit made by Claude, or when you run a check.
+- `.lua` files outside Roblox projects are ignored, and nothing is created there.
+
+Set `ROCORE_GUARD=off` to turn all of this off.
 
 ## Timing and regression checks
 

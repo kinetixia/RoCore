@@ -1,5 +1,16 @@
 # Changes
 
+## 0.8.0
+
+- RoCore works without commands. It remembers the project before the first edit of a session, reports what each edit brings in and asks once about high-priority findings that are still open at the end. It reads local files only and stays out of projects that aren't Roblox. Before, this worked only while `/rocore:optimize` was active and listed old findings too.
+- `guard` compares with that automatic reference when you haven't accepted a checkpoint, and says so.
+- Fast loops are found by their stutter. In simulation the right 0.25 s loop is named first in 100% of recordings instead of 43–51%, a 0.5 s loop in 100% instead of 86–91%. Work handed to another thread and two loops at once are covered too. See docs/timing.md.
+- A recording that is too short for a slow loop in your code says so.
+- Five commands instead of eleven. `guard`, `baseline` and `compare` moved into `/rocore:scan`, `studio` and `lab` into `/rocore:profile`, `tune` into `/rocore:optimize`. MCP tools and terminal commands keep their names.
+- `updates status` tells you how your copy gets new versions. Hooks of a standalone copy now run the updated version too.
+- Saved baselines and accepted checkpoints stay valid.
+- Tested with real commits of public games, simulated recordings and a simulated Studio, not in Roblox Studio itself.
+
 ## 0.7.0
 
 - Find stutters that come back at a steady interval and name the loops in the code that wait that long, with the expensive work they reach. The match is by time only, so every result says how to confirm it.

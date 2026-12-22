@@ -162,6 +162,14 @@ test("measure names the loop behind a regular spike and hands it over", async t 
   await assert.rejects(studio(root, { action: "measure", seconds: 2 }), /5 to 30/);
 });
 
+test("a recording too short for a slow loop says so instead of clearing it", async t => {
+  const source = "while true do\n\ttask.wait(3)\n\tworkspace:GetDescendants()\nend\n";
+  const ms = Array.from({ length: 360 }, (_, i) => i % 185 === 100 ? 66.6 : 16.6);
+  await open(t, [{ id: "a", name: "Save", playing: true, scripts: [{ names: ["ServerScriptService","Save"], className: "Script", source }], timing: { server: { v: 1, side: "server", ms } } }]);
+  const root = await makeRoot(t);
+  assert.match((await studio(root, { action: "measure", side: "server", seconds: 6 })).text, /too long to show a beat in 6 s.*Save.*:1.*seconds: 30/);
+});
+
 test("measure refuses a stopped place and keeps going without optional facts", async t => {
   const place = { id: "a", name: "X", playing: false, scripts: [] };
   const s = await open(t, [place]);

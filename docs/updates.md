@@ -4,9 +4,14 @@ RoCore distributes the compiled plugin on the `main` branch of `kinetixia/RoCore
 
 ## Choose a launcher
 
-**Claude Code marketplace.** Run `/plugin marketplace add kinetixia/RoCore` and `/plugin install rocore@rocore`. Use the marketplace update settings in Claude Code for this installation. Restart Claude Code to load the refreshed plugin. The CLI updater cannot change that client's plugin cache or settings.
+**Claude Code marketplace.** Run `/plugin marketplace add kinetixia/RoCore` and `/plugin install rocore@rocore`. Claude Code turns auto-update off for marketplaces that Anthropic doesn't run, so switch it on once:
 
-**Standalone ZIP or checkout.** Extract the distribution outside game projects. Node.js 20+ runs the checked-in JavaScript directly. Use `claude --plugin-dir "/absolute/path/to/RoCore"` from the game directory for a fixed copy. The original 0.1.0 launcher predates managed updates. Install 0.2.0 or a later copy once to use them. Check your version with `node dist/cli.js --version`.
+1. Type `/plugin` and open **Marketplaces**.
+2. Choose **rocore**, then **Enable auto-update**.
+
+From then on Claude Code fetches new versions when it starts. They work after a restart or `/reload-plugins`. A plugin can't flip this switch for you. `updates status` recognizes this kind of installation and repeats these steps.
+
+**Standalone ZIP or checkout.** Extract the distribution outside game projects. Node.js 20+ runs the checked-in JavaScript directly. Use `claude --plugin-dir "/absolute/path/to/RoCore"` from the game directory for a fixed copy. The original 0.1.0 launcher predates managed updates. Install 0.8.0 or a later copy once and run `updates enable`. Later versions then arrive by themselves, including the checks around edits. Check your version with `node dist/cli.js --version`.
 
 ## Standalone update controls
 

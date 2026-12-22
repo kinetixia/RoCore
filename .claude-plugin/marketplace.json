@@ -3,7 +3,7 @@
   "owner": { "name": "Kinetixia", "email": "kinetixia@proton.me" },
   "plugins": [{
     "name": "rocore",
-    "version": "0.7.0",
+    "version": "0.8.0",
     "source": "./",
     "category": "development",
     "description": "Roblox performance analysis, timing comparisons and reusable Luau optimizations."

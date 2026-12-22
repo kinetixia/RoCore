@@ -1,8 +1,3 @@
----
-name: lab
-description: "Evaluate repeated Roblox playtests, frame timing budgets and paired A/B samples. Use for controlled comparisons of three or more client or server runs per build."
----
-
 # Compare repeated playtests
 
 Use **rocore_lab** with `file` set to the plan filename in .rocore/imports. Use `report: true` for a requested dashboard. See docs/timing.md for the v1 plan. For one pair, use **rocore_profile**. Collect fresh measurements only where Studio access is authorized and available.

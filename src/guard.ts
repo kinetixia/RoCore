@@ -2,7 +2,7 @@ import { decide, describe } from "./decision.js";
 import * as path from "node:path";
 import { readProject, type Source } from "./studio/project.js";
 import { readJson, writeJsonAtomic } from "./util/fsSafe.js";
-import { folder, hash } from "./util/workspace.js";
+import { folder, hash, label } from "./util/workspace.js";
 import { RULE_SET, type Finding, type Result } from "./types.js";
 import { rule } from "./rules.js";
 
@@ -13,34 +13,55 @@ interface Reference {
   scope: string;
   files: Stamp[];
   keys: string[];
+  /** Set on a reference the edit hook saved by itself. */
+  at?: string;
 }
 const limit = 16_000_000;
 const digest = (v: unknown) => typeof v === "string" && /^[a-f0-9]{64}$/.test(v);
-function key(f: Finding) {
+export function key(f: Finding) {
   // Ignore line number churn. A move onto a different signal or originating
   // file must still be reviewed, even if rule totals have stayed constant.
   return hash(JSON.stringify([f.file,f.rule,f.side,f.context.replace(/^\d+ /,""),f.via?.replace(/:\d+$/,"")]));
 }
-async function previous(root: string) {
+/** A creator's accepted checkpoint, or the automatic one from before the session's first edit. */
+async function previous(root: string, name: "accepted.json"|"auto.json") {
   let dir: string;
   try { dir = await folder(root,"guard",false); }
   catch(e) { if ((e as NodeJS.ErrnoException).code==="ENOENT") return null; throw e; }
-  const r = await readJson<Reference>(path.join(dir,"accepted.json"),limit);
+  const r = await readJson<Reference>(path.join(dir,name),limit);
   if (!r) return null;
+  // The next session replaces an automatic reference that this version can't use.
+  if (name==="auto.json" && r.version!==RULE_SET) return null;
   if (r.version !== RULE_SET || typeof r.embedded !== "boolean" || !digest(r.scope) ||
       !Array.isArray(r.keys) || r.keys.length>30000 || !r.keys.every(digest) ||
       !Array.isArray(r.files) || r.files.length>12500 ||
       !r.files.every(x=>Array.isArray(x) && x.length===2 && typeof x[0]==="string" && x[0].length<=400 &&
-        !/[\u0000-\u001f\u007f]/.test(x[0]) && digest(x[1])) || new Map(r.files).size!==r.files.length)
+        !/[\u0000-\u001f\u007f]/.test(x[0]) && digest(x[1])) || new Map(r.files).size!==r.files.length ||
+      (r.at!==undefined && !/^\d{4}-\d\d-\d\dT[\d:.]{8,16}Z$/.test(r.at)))
     throw new Error("Invalid or incompatible guard checkpoint. Review the project before accepting a new one.");
   return r;
 }
 
+/** Save what the project looks like before Claude's first edit. Findings in `except` stay new. */
+export async function remember(root:string, except?:string, signal?:AbortSignal) {
+  if (await previous(root,"accepted.json")) return;
+  if (except) except = label(except);
+  const {review, fingerprints, scope} = await readProject(root,{source:"folder"},signal);
+  const reference:Reference = {version:RULE_SET,embedded:false,scope,files:[...fingerprints].filter(([name])=>name!==except),
+    keys:review.findings.filter(f=>f.file!==except).map(key),at:new Date().toISOString()};
+  if (Buffer.byteLength(JSON.stringify(reference))>limit-1) throw new Error("Checkpoint too large.");
+  signal?.throwIfAborted();
+  await writeJsonAtomic(path.join(await folder(root,"guard"),"auto.json"),reference,false);
+}
+
 export async function guard(root:string, opts:{accept?:boolean; embedded?:boolean; source?:Source}={}, signal?:AbortSignal):Promise<Result> {
-  const prior = opts.accept ? null : await previous(root);
+  let prior = opts.accept ? null : await previous(root,"accepted.json");
+  if (!prior && !opts.accept && !opts.embedded && opts.source!=="studio") prior = await previous(root,"auto.json");
   const embedded = opts.embedded ?? prior?.embedded ?? false;
   const {review, fingerprints, scope} = await readProject(root,{embedded,source:opts.source},signal);
   signal?.throwIfAborted();
+  // An automatic reference describes the folder, never an open Studio place.
+  if (prior?.at && review.studio) prior = null;
   const files = [...fingerprints.entries()];
   const keys = review.findings.map(key);
   if (opts.accept) {
@@ -74,6 +95,7 @@ export async function guard(root:string, opts:{accept?:boolean; embedded?:boolea
     `Guard ${hold?"HOLD":"CLEAR"} · ${high} high / ${added.length} ${prior?"new":"current"} · ${files.length} files`,
     prior ? `${touched.length} added or edited · ${complete?deleted.length:"unknown"} deleted · ${absent??"unknown"} findings gone`
       : "No checkpoint. Review current findings before running guard --accept.",
+    ...(prior?.at ? [`Compared with the project before Claude's first edit, saved automatically ${prior.at.slice(0,16).replace("T"," ")} UTC.`] : []),
     ...(changedScope?["Ignore rules, embedded coverage or the script source changed. Review scope before accepting."]:[]),
     ...(added.length || !complete || review.frequencyNotes?.length ? [describe(decision,true)] : []),
     ...review.warnings.slice(0,2),
@@ -82,7 +104,7 @@ export async function guard(root:string, opts:{accept?:boolean; embedded?:boolea
   ];
   if (added.length>5) lines.push("Use guard --json for all locations.");
   return {hold,text:lines.join("\n"),data:{
-    decision:hold?"HOLD":"CLEAR",recommendation:decision,hasReference:!!prior,embedded,partial:review.partial,changedScope,
+    decision:hold?"HOLD":"CLEAR",recommendation:decision,hasReference:!!prior,reference:prior ? prior.at ? "automatic" : "accepted" : null,embedded,partial:review.partial,changedScope,
     touched:prior?touched:null,deleted:prior && complete?deleted:null,added,high,absent,warnings:review.warnings,frequencyNotes:review.frequencyNotes,
   }};
 }

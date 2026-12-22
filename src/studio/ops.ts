@@ -113,12 +113,16 @@ async function measure(root: string, side: "client" | "server", target: number, 
   // Look for the loop behind a regular spike while the running code is still the same.
   const beat = result.a.rhythm;
   let cause: Timer | undefined;
+  const scan = beat || (hitches && length < 30) ? await readProject(root, {}, signal).catch(e => { if (signal?.aborted) throw e; return undefined; }) : undefined;
   if (beat) {
-    const scan = await readProject(root, {}, signal).catch(e => { if (signal?.aborted) throw e; return undefined; });
     const fits = matchTimers(beat, scan?.review.timers ?? [], side);
     cause = fits[0];
     lines.push(...(fits.length ? ["Loops that can run at that interval", ...fits.slice(0,3).map(t => "- " + timerText(t)), "The match is by time only. Change the wait in a test copy and measure again to confirm."]
       : ["No loop with that interval was found in the code. Check plugins, bought models and timers built from other values."]));
+  } else {
+    // Four spikes make a beat. A slow loop needs a longer recording for that.
+    const slow = scan?.review.timers?.filter(t => t.work.length && t.every * 4.3 > length && t.every * 4.3 <= 30) ?? [];
+    if (slow.length) lines.push(`${slow.length === 1 ? "A loop waits" : slow.length + " loops wait"} too long to show a beat in ${length} s, such as ${timerText(slow[0]!)}. Record again with seconds: 30 before ruling it out.`);
   }
   if (run) {
     await writeJsonAtomic(path.join(await folder(root, "playtests"), `${run.runId}-${side}.json`), { v: 1, runId: run.runId, side, capture: file, ...(got.revision ? { codeRevision: got.revision } : {}),

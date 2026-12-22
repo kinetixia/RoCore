@@ -60,34 +60,26 @@ To reproduce the separate replay, install the standalone Luau CLI, put it on you
 
 </details>
 
-## Commands
+## It works by itself
 
-| What you want to check | Start with |
+You don't need a command. Ask Claude to change your game, and RoCore compares the project before and after:
+
+1. Before the first edit of a session it remembers which slow spots were already there.
+2. After each edit it reports only what that edit brought in. It stays quiet when there is nothing new.
+3. If a high-priority finding is still open when Claude wants to finish, RoCore asks it once to look at the code.
+
+This reads local files only and never changes your code. It doesn't touch projects without Roblox files. Set `ROCORE_GUARD=off` to turn it off.
+
+When you want to be sure, four commands are enough:
+
+| What you want to check | Command |
 | --- | --- |
-| Which calls repeat inside a frame or loop? | [`/rocore:scan`](docs/guide.md#run-a-scan) |
-| What should I investigate first when a scene stutters? | [`/rocore:optimize`](docs/guide.md#read-the-result) |
-| Which place is open in Studio, and how fast does it run right now? | [`/rocore:studio`](docs/timing.md#measure-from-claude-code) |
-| Did an edit introduce more work? | [`/rocore:guard`](docs/guide.md#guard-a-change) |
-| Did frame times improve on the same route? | [`/rocore:profile`](docs/timing.md#interpret-the-numbers) |
-| Do repeated playtests meet my performance limits? | [`/rocore:lab`](docs/timing.md#repeated-playtests) |
-| How can I keep track of tagged objects as they stream in? | [`/rocore:kit`](docs/kit.md#cadence-scope-and-tagindex) |
+| What should I investigate first when the game stutters? | [`/rocore:optimize`](docs/guide.md#read-the-result) |
+| Which calls repeat inside a frame or loop? What did my edits add? | [`/rocore:scan`](docs/guide.md#run-a-scan) |
+| How fast does the open place run right now? Is it faster than before? | [`/rocore:profile`](docs/timing.md#measure-from-claude-code) |
+| Is there a ready module for pooling, cleanup or tagged objects? | [`/rocore:kit`](docs/kit.md#cadence-scope-and-tagindex) |
 
-<details>
-<summary><strong>Browse all commands</strong></summary>
-
-Use these names after `/rocore:` in Claude Code.
-
-| Task | Commands |
-| --- | --- |
-| Investigate a symptom or review the project | `scan` · `optimize` |
-| Save a reference and check for regressions | `baseline` · `compare` · `guard` |
-| Find the open place, measure a playtest and compare captures | `studio` · `profile` · `lab` |
-| Review Luau modules and preview constant substitutions | `kit` · `tune` |
-| Check your installation | `updates` |
-
-[Full command guide](docs/guide.md#pick-a-command) · [Terminal workflow](docs/guide.md#try-it-without-claude) · [Coverage and limits](docs/guide.md#coverage-and-limits)
-
-</details>
+`/rocore:updates` explains how your copy gets new versions. [Full command guide](docs/guide.md#pick-a-command) · [Terminal workflow](docs/guide.md#try-it-without-claude) · [Coverage and limits](docs/guide.md#coverage-and-limits)
 
 ## Reading a result
 
@@ -96,7 +88,7 @@ Use these names after `/rocore:` in Claude Code.
 - **Playtest** measurements come from Studio captures. Use the same device, route and graphics settings before and after the edit.
 
 > [!TIP]
-> Run `/rocore:baseline before-radar` before editing, then `/rocore:compare before-radar` afterward. Use `/rocore:profile` to see whether frame times changed.
+> For a comparison that lasts longer than one session, ask RoCore to save a named reference such as `before-radar` and compare with it later. Use `/rocore:profile` to see whether frame times changed.
 
 ## Together with PlayerMind
 

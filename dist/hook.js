@@ -1,29 +1,121 @@
+// Runs by itself around edits. It remembers the project before the first edit, reports
+// performance findings an edit brought in and asks for a look at them before Claude finishes.
+// It never edits code, never opens Studio and never prints project text.
 import * as path from "node:path";
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync, promises as fs } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { guard } from "./guard.js";
-import { isInside } from "./util/fsSafe.js";
+import { guard, key, remember } from "./guard.js";
+import { isInside, readFileNoFollow, readJson, writeJsonAtomic } from "./util/fsSafe.js";
+import { folder, hash } from "./util/workspace.js";
+import { rule } from "./rules.js";
 import { scriptFile } from "./scan/index.js";
-// A skill-scoped hook. Ignore the edit payload and never print project text.
-export async function afterEdit(event, root, signal) {
-    const e = event;
-    const file = e?.tool_input?.file_path;
-    if (!root || e?.hook_event_name !== "PostToolUse" || !["Edit", "Write", "MultiEdit"].includes(e.tool_name ?? "")
-        || typeof file !== "string" || !file || file.length > 4096 || file.includes("\0"))
+import { newest } from "./updates/manager.js";
+const STUDIO_EDIT = /^mcp__.{1,100}__multi_edit$/;
+const REPEATED = /\b(?:Heartbeat|RenderStepped|Stepped|PreRender|PreAnimation|PreSimulation|PostSimulation|BindToRenderStep|GetPropertyChangedSignal|Touched|InputChanged|GetDescendants|FireAllClients|while|repeat|wait)\b/;
+const sessionOf = (e) => hash(typeof e.session_id === "string" ? e.session_id.slice(0, 200) : "").slice(0, 16);
+async function load(root) {
+    try {
+        const w = await readJson(path.join(await folder(root, "guard", false), "watch.json"), 4_000_000);
+        return w && typeof w.session === "string" && Array.isArray(w.told) && Number.isSafeInteger(w.high) && typeof w.asked === "boolean" ? w : null;
+    }
+    catch {
+        return null;
+    }
+}
+const save = async (root, w) => writeJsonAtomic(path.join(await folder(root, "guard"), "watch.json"), w, false);
+const fresh = (session) => ({ session, told: [], high: 0, asked: false });
+/** Lua is used outside Roblox too. Leave those projects alone. */
+async function roblox(root, name) {
+    if (!/\.lua$/i.test(name))
+        return true;
+    const names = await fs.readdir(root).catch(() => []);
+    if (names.some(n => /^(?:\.rocore|\.playermind|\.rocoreignore|wally\.toml|rokit\.toml|aftman\.toml|foreman\.toml)$|\.project\.json$|\.rbx[ml]x?$/i.test(n)))
+        return true;
+    const text = await readFileNoFollow(path.join(root, name), 1_000_000).then(b => b.toString("utf8"), () => "");
+    return /\bgame\s*:\s*GetService\s*\(|\bscript\.Parent\b|\bInstance\.new\s*\(/.test(text);
+}
+/** The project path of a file whose change can matter, or undefined. */
+async function subject(e, root) {
+    const file = e.tool_input?.file_path;
+    if (!["Edit", "Write", "MultiEdit"].includes(e.tool_name ?? "") || typeof file !== "string" || !file || file.length > 4096 || file.includes("\0"))
         return;
     const full = path.resolve(root, file);
     if (!isInside(root, full))
         return;
     const name = path.relative(root, full).split(path.sep).join("/");
-    if (/^(?:\.rocore|\.git|node_modules)\//.test(name) ||
-        !(scriptFile(name) || /(?:\.rbx[ml]x?|\.project\.json|(?:^|\/)\.gitignore|^\.rocoreignore)$/i.test(name)))
+    if (/^(?:\.rocore|\.git|node_modules)\//.test(name))
         return;
-    const { data } = await guard(root, {}, signal);
-    const d = data;
-    const reason = d.partial || d.changedScope ? " Incomplete or scope changed." : "";
-    return `RoCore ${d.decision} · ${d.high} high / ${d.added.length} ${d.hasReference ? "new" : "current"} findings.${reason}${d.decision === "HOLD" ? " Use rocore_guard for details." : ""}`;
+    if (!scriptFile(name) && !/(?:\.rbx[ml]x|\.project\.json|^\.rocoreignore)$/i.test(name))
+        return;
+    return await roblox(root, name) ? name : undefined;
 }
-async function runHook() {
+/** Before the first edit of a session, keep a reference to compare with. */
+export async function beforeEdit(event, root, signal) {
+    const e = event;
+    if (!root || e?.hook_event_name !== "PreToolUse" || !await subject(e, root))
+        return;
+    const session = sessionOf(e);
+    if ((await load(root))?.session === session)
+        return;
+    await remember(root, undefined, signal);
+    await save(root, fresh(session));
+}
+export async function afterEdit(event, root, signal) {
+    const e = event;
+    if (!root || e?.hook_event_name !== "PostToolUse")
+        return;
+    const session = sessionOf(e);
+    let watch = await load(root);
+    if (STUDIO_EDIT.test(e.tool_name ?? "")) {
+        if (!REPEATED.test(JSON.stringify(e.tool_input ?? "")))
+            return;
+        // Without a reference for this session the next file edit still has to take one.
+        await save(root, { ...(watch ?? fresh("")), studio: true });
+        return;
+    }
+    const name = await subject(e, root);
+    if (!name)
+        return;
+    if (watch?.session !== session) {
+        await remember(root, name, signal);
+        watch = { ...fresh(session), ...(watch?.studio ? { studio: true } : {}) };
+    }
+    const d = (await guard(root, { source: "folder" }, signal)).data;
+    // Count repeats, so a second identical finding in the same callback is still news.
+    const left = [...watch.told], keys = d.added.map(key);
+    const news = d.added.filter((_, i) => { const n = left.indexOf(keys[i]); if (n < 0)
+        return true; left.splice(n, 1); return false; });
+    const high = news.filter(f => rule(f.rule).severity === "high").length;
+    const worth = news.filter(f => rule(f.rule).severity !== "low");
+    const cleared = watch.high > 0 && d.high === 0;
+    const incomplete = (d.partial || d.changedScope) && !watch.partial;
+    await save(root, { ...watch, told: keys.slice(0, 30000), high: d.high, asked: watch.asked && !high && d.high > 0, ...(d.partial || d.changedScope ? { partial: true } : {}) });
+    const note = incomplete ? " Some files could not be compared, so this check is incomplete." : "";
+    if (worth.length) {
+        const rules = [...new Set(worth.map(f => f.rule))];
+        return `RoCore: this edit brought in ${worth.length} performance finding${worth.length === 1 ? "" : "s"}, ${high} high (${rules.slice(0, 4).join(", ")}${rules.length > 4 ? ", ..." : ""}). rocore_guard shows where.${note}`;
+    }
+    return cleared ? `RoCore: the new high-priority findings are gone.${note}` : undefined;
+}
+/** Claude is about to finish. Ask once about what is still open. */
+export async function beforeStop(event, root) {
+    const e = event;
+    if (!root || e?.hook_event_name !== "Stop" || e.stop_hook_active === true)
+        return;
+    const watch = await load(root);
+    if (!watch)
+        return;
+    const open = watch.session === sessionOf(e) && watch.high > 0 && !watch.asked;
+    if (!open && !watch.studio)
+        return;
+    const { studio, ...rest } = watch;
+    await save(root, { ...rest, asked: watch.asked || open });
+    return [
+        ...(open ? [`RoCore still sees ${watch.high} high-priority performance finding${watch.high === 1 ? "" : "s"} that these edits brought in. Call rocore_guard and read the code it points to. Fix what belongs to this task. If a finding is wrong or intended, tell the creator why.`] : []),
+        ...(studio ? ["Scripts with repeated work changed in Roblox Studio. Call rocore_scan with source studio and check the edited scripts. If Studio can't be reached, tell the creator that this check is missing."] : []),
+    ].join(" ");
+}
+export async function main() {
     const root = process.env.CLAUDE_PROJECT_DIR;
     if (!root || !path.isAbsolute(root) || process.env.ROCORE_GUARD === "off")
         return;
@@ -31,14 +123,33 @@ async function runHook() {
     let size = 0;
     for await (const chunk of process.stdin) {
         size += chunk.length;
-        if (size > 2_000_000)
-            return;
-        chunks.push(chunk);
+        if (size <= 4_000_000)
+            chunks.push(chunk);
     }
-    const message = await afterEdit(JSON.parse(Buffer.concat(chunks).toString("utf8")), root, AbortSignal.timeout(25000));
+    if (size > 4_000_000)
+        return;
+    const e = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    const signal = AbortSignal.timeout(25000);
+    // Neither the reference nor the reminder may ever stop an edit or an answer by failing.
+    if (e?.hook_event_name === "PreToolUse") {
+        await beforeEdit(e, root, signal).catch(() => { });
+        return;
+    }
+    if (e?.hook_event_name === "Stop") {
+        const reason = await beforeStop(e, root).catch(() => undefined);
+        if (reason)
+            console.log(JSON.stringify({ decision: "block", reason }));
+        return;
+    }
+    const message = await afterEdit(e, root, signal);
     if (message)
         console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: message } }));
 }
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-    runHook().catch(() => console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: "RoCore guard unavailable. Check manually before reporting a pass." } })));
+    // The skill declares the same hook for copies that came without hooks/hooks.json. Never run both.
+    const packaged = existsSync(fileURLToPath(new URL("../hooks/hooks.json", import.meta.url)));
+    if (!(process.argv.includes("--skill") && packaged)) {
+        const run = (await newest(process.env.CLAUDE_PROJECT_DIR ?? "", "hook").catch(() => null))?.main ?? main;
+        run().catch(() => console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: "RoCore could not check this edit. Use rocore_guard before reporting a pass." } })));
+    }
 }

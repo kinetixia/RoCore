@@ -1,8 +1,3 @@
----
-name: tune
-description: "Preview reversible Roblox Vector2, Vector3 and CFrame constant substitutions in one local Luau source file."
----
-
 # Review a literal change
 
 Use **rocore_tune** with the exact project-relative Luau `file`, using forward slashes. The MCP tool only previews. Check global bindings, shadowing and the whole candidate list. For more than 20 edits, use the bundled CLI `tune FILE --json`. Do not attribute a measurable FPS gain to these substitutions.

@@ -27,7 +27,7 @@ test("manifest, version, skill inventory and server agree",async ()=>{
   assert.equal((await json("package.json")).version,p.version);
   assert.equal(p.mcpServers.rocore.args[0],"${CLAUDE_PLUGIN_ROOT}/dist/server.js");
   const skills=await readdir("skills");
-  assert.equal(skills.length,11);
+  assert.deepEqual(skills.sort(),["kit","optimize","profile","scan","updates"]);
   for(const name of skills) {
     const s=await readFile("skills/"+name+"/SKILL.md","utf8");
     assert.ok(s.startsWith("---\nname: "+name+"\ndescription: "));
