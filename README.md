@@ -24,20 +24,23 @@ You need **Node.js 20+** and **Claude Code**. Open your Roblox project in Claude
 
 ```text
 /plugin marketplace add kinetixia/RoCore
+```
+
+```text
 /plugin install rocore@rocore
 ```
 
 Restart Claude Code and run **`/rocore:scan`**. It puts the places worth checking first at the top, with the file, the caller and what to check next. Ask for a report and it lands in `.rocore/reports/latest.html`.
 
-Scripts only in Roblox Studio? Open the place, [turn on its MCP server](docs/timing.md#connect-roblox-studio) and scan. No export needed.
+Scripts only in Roblox Studio? Turn on Studio's MCP server and scan the open place. No export needed.
 
-[Local installation](docs/guide.md#choose-a-project) · [Automatic updates](docs/updates.md)
+[Studio setup](docs/timing.md#connect-roblox-studio) · [Local installation](docs/guide.md#choose-a-project) · [Automatic updates](docs/updates.md)
 
 ## Example
 
 **Why does the radar search the entire island every frame?**
 
-This is what RoCore found in [Beacon Island](examples/README.md), a small sample game. One callback in [Radar.client.luau](examples/island/src/client/Radar.client.luau#L8) starts three jobs that repeat every frame. The search in [Radar.luau](examples/island/src/shared/Radar.luau#L5) goes through the entire world just to find the nearest beacon.
+RoCore found this in Beacon Island, a small sample game. One callback starts three jobs that repeat every frame. The first one goes through the entire world just to find the nearest beacon.
 
 <p>
 <picture>
@@ -48,7 +51,7 @@ This is what RoCore found in [Beacon Island](examples/README.md), a small sample
 
 Orange means high priority, so look there first.
 
-The [revised radar](examples/revised/src/client/Radar.client.luau) tracks tagged beacons and refreshes the display at 10 Hz. A local Luau replay compares both versions as a nearby beacon enters and leaves.
+The revised radar tracks tagged beacons and refreshes the display at 10 Hz. A local Luau replay compares both versions as a nearby beacon enters and leaves.
 
 <p>
 <picture>
@@ -71,7 +74,9 @@ node dist/cli.js explain world-walk
 
 Open `examples/island/.rocore/reports/latest.html`. Find `world-walk` and follow the `via` location back to the client callback.
 
-To reproduce the separate replay, install the standalone Luau CLI, put it on your PATH or set `LUAU_BIN`, then run `npm run test:luau`. See the [replay results and limits](BENCHMARKS.md#3-beacon-island-before-and-after-a-radar-change).
+To reproduce the separate replay, install the standalone Luau CLI, put it on your PATH or set `LUAU_BIN`, then run `npm run test:luau`.
+
+[The sample game](examples/README.md) · [Replay results and limits](BENCHMARKS.md#3-beacon-island-before-and-after-a-radar-change)
 
 </details>
 
@@ -89,14 +94,13 @@ This reads local files only and never changes your code. It doesn't touch projec
 
 You only need these when you want to be sure.
 
-| What you want to check | Command |
-| --- | --- |
-| The game stutters. Where do I start? | [`/rocore:optimize`](docs/guide.md#read-the-result) |
-| What repeats? What did my edits add? | [`/rocore:scan`](docs/guide.md#run-a-scan) |
-| Is it faster than before? | [`/rocore:profile`](docs/timing.md#measure-from-claude-code) |
-| Is there a ready object pool? | [`/rocore:kit`](docs/kit.md#cadence-scope-and-tagindex) |
+- `/rocore:optimize` tells you where to start when the game stutters.
+- `/rocore:scan` finds work that repeats and what your edits added.
+- `/rocore:profile` measures if the game is faster than before.
+- `/rocore:kit` gives you ready modules, such as an object pool.
+- `/rocore:updates` explains how your copy gets new versions.
 
-`/rocore:updates` explains how your copy gets new versions. [Full command guide](docs/guide.md#pick-a-command) · [Terminal workflow](docs/guide.md#try-it-without-claude) · [Coverage and limits](docs/guide.md#coverage-and-limits)
+[Full command guide](docs/guide.md#pick-a-command) · [Terminal workflow](docs/guide.md#try-it-without-claude) · [Coverage and limits](docs/guide.md#coverage-and-limits)
 
 ## Reading a result
 
@@ -106,9 +110,11 @@ You only need these when you want to be sure.
 
 ## Together with PlayerMind
 
-<p><img src="docs/images/together.webp" width="100%" alt="A blocky player walks from a pink plate with the letters PM to a yellow plate with the letters RO, where one frame bar is much taller than the rest"></p>
+<p><a href="https://github.com/kinetixia/PlayerMind"><img src="docs/images/together.webp" width="100%" alt="A blocky player walks from a pink plate with the letters PM to a yellow plate with the letters RO, where one frame bar is much taller than the rest"></a></p>
 
-[PlayerMind](https://github.com/kinetixia/PlayerMind) plays a journey in Studio and checks whether a player can finish it. With both plugins installed, `rocore_studio` finds that run by itself and adds frame timing to it. You see which step of the game was slow, on which device and with how many players. Each plugin also works alone.
+PlayerMind plays a journey in Studio and checks whether a player can finish it. With both plugins installed, RoCore finds that run by itself and adds frame timing to it. You see which step of the game was slow, on which device and with how many players. Each plugin also works alone.
+
+**[Open PlayerMind](https://github.com/kinetixia/PlayerMind)**
 
 ## Documentation
 
@@ -133,5 +139,5 @@ npm run bench
 ---
 
 <p align="center">
-  <sub>Made by <a href="https://github.com/kinetixia">Kinetixia</a> for people who build on Roblox. <a href="LICENSE">MIT license</a>. Not affiliated with Roblox Corporation.</sub>
+  <sub>Made by Kinetixia for people who build on Roblox. MIT license. Not affiliated with Roblox Corporation.</sub>
 </p>

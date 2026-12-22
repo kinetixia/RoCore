@@ -22,6 +22,9 @@ Potrzebujesz **Node.js 20 lub nowszego** i **Claude Code**. Otwórz w nim folder
 
 ```text
 /plugin marketplace add kinetixia/RoCore
+```
+
+```text
 /plugin install rocore@rocore
 ```
 
@@ -35,7 +38,7 @@ Jeśli wtyczka się nie uruchamia, wpisz `/mcp` i sprawdź połączenie z `rocor
 
 **Dlaczego radar przeszukuje całą wyspę w każdej klatce?**
 
-To wynik RoCore dla [Beacon Island](../examples/README.md), małej przykładowej gry. Wszystkie trzy operacje uruchamia jedno zdarzenie w [Radar.client.luau](../examples/island/src/client/Radar.client.luau#L8). Funkcja w [Radar.luau](../examples/island/src/shared/Radar.luau#L5) przegląda cały świat tylko po to, żeby znaleźć najbliższy nadajnik.
+RoCore znalazł to w Beacon Island, małej przykładowej grze. Jedno zdarzenie uruchamia trzy operacje, które powtarzają się w każdej klatce. Pierwsza przegląda cały świat tylko po to, żeby znaleźć najbliższy nadajnik.
 
 <p>
 <picture>
@@ -46,7 +49,7 @@ To wynik RoCore dla [Beacon Island](../examples/README.md), małej przykładowej
 
 Pomarańczowe mają wysoki priorytet, więc zacznij od nich.
 
-[Poprawiona wersja](../examples/revised/src/client/Radar.client.luau) śledzi oznaczone nadajniki i odświeża wskaźnik 10 razy na sekundę. W lokalnym teście Luau pobliski nadajnik pojawiał się i znikał.
+Poprawiona wersja śledzi oznaczone nadajniki i odświeża wskaźnik 10 razy na sekundę. W lokalnym teście Luau pobliski nadajnik pojawiał się i znikał.
 
 <p>
 <picture>
@@ -71,12 +74,10 @@ Czyta przy tym tylko pliki na dysku i nie zmienia kodu. Wyłączysz to przez `RO
 
 Przydają się tylko wtedy, gdy chcesz mieć pewność.
 
-| Co chcesz sprawdzić? | Polecenie |
-| --- | --- |
-| Gra się zacina. Od czego zacząć? | `/rocore:optimize` |
-| Co się powtarza? Co dodały edycje? | `/rocore:scan` |
-| Czy jest szybciej niż przedtem? | `/rocore:profile` |
-| Czy jest gotowa pula obiektów? | `/rocore:kit` |
+- `/rocore:optimize` mówi, od czego zacząć, gdy gra się zacina.
+- `/rocore:scan` znajduje to, co się powtarza, i to, co dodały edycje.
+- `/rocore:profile` mierzy, czy gra działa szybciej niż przedtem.
+- `/rocore:kit` daje gotowe moduły, na przykład pulę obiektów.
 
 Możesz też opisać problem własnymi słowami.
 
@@ -100,18 +101,22 @@ RoCore robi to sam przy edycjach wykonanych przez Claude Code. Zmiany z innego e
 
 Jeśli chcesz stałego punktu odniesienia na dłużej niż jedną sesję, zapisz go w terminalu przez `guard --accept`. Każde kolejne `guard` porówna projekt z tym stanem. Ponowne użycie `--accept` zastępuje poprzedni punkt. Komenda `baseline` pozwala zachować kilka nazwanych porównań.
 
-Do sprawdzenia skryptów osadzonych w plikach `.rbxlx` i `.rbxmx` użyj `scan --embedded`. Numer linii odnosi się do kodu wewnątrz skryptu. [Przewodnik po terminalu](guide.md#guard-a-change) zawiera pełne polecenia.
+Do sprawdzenia skryptów osadzonych w plikach `.rbxlx` i `.rbxmx` użyj `scan --embedded`. Numer linii odnosi się do kodu wewnątrz skryptu.
+
+[Przewodnik po terminalu](guide.md#guard-a-change)
 
 </details>
 
 ## Razem z PlayerMind
 
-<p><img src="images/together.webp" width="100%" alt="Klockowy gracz idzie z różowej płyty z literami PM na żółtą z literami RO, gdzie jeden słupek klatki jest dużo wyższy od reszty"></p>
+<p><a href="https://github.com/kinetixia/PlayerMind/blob/main/docs/START-PL.md"><img src="images/together.webp" width="100%" alt="Klockowy gracz idzie z różowej płyty z literami PM na żółtą z literami RO, gdzie jeden słupek klatki jest dużo wyższy od reszty"></a></p>
 
-PlayerMind przechodzi w Studio wybraną ścieżkę gracza. RoCore sam znajduje ten test i dopisuje do niego pomiar płynności, więc widać, przy którym kroku gra zwalnia. Połączenie ze Studio zostało na razie sprawdzone na symulacji. [Scenariusze testów w Studio](https://github.com/kinetixia/PlayerMind/blob/main/docs/STUDIO-TESTS-PL.md) prowadzą przez test solo, multiplayer i mobile obiema wtyczkami.
+PlayerMind przechodzi w Studio wybraną ścieżkę gracza. RoCore sam znajduje ten test i dopisuje do niego pomiar płynności, więc widać, przy którym kroku gra zwalnia. Połączenie ze Studio było na razie sprawdzane tylko na symulacji.
+
+**[Otwórz PlayerMind](https://github.com/kinetixia/PlayerMind/blob/main/docs/START-PL.md)** · [Scenariusze testów w Studio](https://github.com/kinetixia/PlayerMind/blob/main/docs/STUDIO-TESTS-PL.md)
 
 ## Dalej
 
-[Instalacja i aktualizacje](updates.md) · [Wszystkie polecenia](guide.md) · [Pomiary w Studio](timing.md) · [Moduły Luau](kit.md) — dokumentacja angielska.
+[Instalacja i aktualizacje](updates.md) · [Wszystkie polecenia](guide.md) · [Pomiary w Studio](timing.md) · [Moduły Luau](kit.md)
 
-Jeśli po optymalizacji chcesz sprawdzić, czy gracz nadal widzi cel i może ukończyć zadanie, zobacz [PlayerMind po polsku](https://github.com/kinetixia/PlayerMind/blob/main/docs/START-PL.md).
+Te strony są po angielsku.
