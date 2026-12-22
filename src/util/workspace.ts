@@ -17,7 +17,7 @@ export async function folder(root: string, dir: "reports" | "baselines" | "impor
     if (!st.isDirectory() || st.isSymbolicLink() || !isInside(base, await fs.realpath(current))) throw new Error("Use real folders under .rocore.");
     if (create && part === ".rocore") {
       const file = path.join(current, ".gitignore");
-      if (!(await exists(file))) await fs.writeFile(file, "# RoCore local files\n*\n", { flag: "wx" }).catch(e => { if (e.code !== "EEXIST") throw e; });
+      if (!(await exists(file))) await fs.writeFile(file, "# rocore local files\n*\n", { flag: "wx" }).catch(e => { if (e.code !== "EEXIST") throw e; });
     }
   }
   return current;

@@ -44,7 +44,7 @@ async function detect(root, wanted, signal) {
         return { text: lines.join("\n"), data: { studioId: id, name, placeId: placeId ?? null, reason: choice.reason, open: choice.open, playing: state.playing, scripts: list.scripts.length, codeRevision: list.revision, match } };
     }, signal);
 }
-/** The live run that PlayerMind has open in this project. Anything unexpected counts as none. */
+/** The live run that playermind has open in this project. Anything unexpected counts as none. */
 export async function activePlaytest(root) {
     const base = await fs.realpath(root);
     const dir = path.join(base, ".playermind");
@@ -146,9 +146,9 @@ async function measure(root, side, target, length, wanted, signal) {
         await writeJsonAtomic(path.join(await folder(root, "playtests"), `${run.runId}-${side}.json`), { v: 1, runId: run.runId, side, capture: file, ...(got.revision ? { codeRevision: got.revision } : {}),
             measuredAt: at.toISOString(), conditions: { device, players }, summary: { rate, p50, p95, p99, worst, budget, hitches, overPct, count, seconds, within },
             ...(beat ? { rhythm: { periodMs: beat.periodMs, extraMs: beat.extraMs, hits: beat.hits, beats: beat.beats, ...(cause ? { file: cause.file, line: cause.line, every: cause.every } : {}) } } : {}) });
-        lines.push(`Added to PlayerMind run ${run.runId}.`);
+        lines.push(`Added to playermind run ${run.runId}.`);
         if (run.codeRevision && got.revision && run.codeRevision !== got.revision)
-            lines.push("Studio runs other code than this run started with. PlayerMind will not count the timing as evidence.");
+            lines.push("Studio runs other code than this run started with. playermind will not count the timing as evidence.");
         if (side === "client" && run.device !== device)
             lines.push(`The run expects a ${run.device} client. This one is ${device}.`);
     }

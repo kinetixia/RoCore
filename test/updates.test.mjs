@@ -24,7 +24,7 @@ async function fixture(t) {
     m.version=version;
     for(const entry of m.files) {
       if(!["dist/types.js","dist/hook.js","package.json",".claude-plugin/plugin.json",".claude-plugin/marketplace.json"].includes(entry.path)) continue;
-      const data=Buffer.from((await fs.readFile(entry.path,"utf8")).replaceAll(VERSION,version).replace("RoCore: this edit",`RoCore ${version}: this edit`));
+      const data=Buffer.from((await fs.readFile(entry.path,"utf8")).replaceAll(VERSION,version).replace("rocore: this edit",`rocore ${version}: this edit`));
       files.set(entry.path,data);
       entry.sha256=hash(data);
       entry.bytes=data.length;
@@ -89,7 +89,7 @@ test("updated CLI and MCP execute from the verified copy, original remains usabl
   // The hooks of the original copy run the selected version too.
   await fs.writeFile(path.join(game,"a.luau"),"while true do end");
   const edit={hook_event_name:"PostToolUse",session_id:"s",tool_name:"Write",tool_input:{file_path:path.join(game,"a.luau")}};
-  assert.match(cli("hook",[],JSON.stringify(edit)).stdout,new RegExp(`RoCore ${next}: this edit`));
+  assert.match(cli("hook",[],JSON.stringify(edit)).stdout,new RegExp(`rocore ${next}: this edit`));
   const rollback=cli("cli",["updates","rollback","--json"]);
   assert.equal(JSON.parse(rollback.stdout).version,VERSION);
   assert.equal(cli("cli",["--version"]).stdout.trim(),VERSION);

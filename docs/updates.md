@@ -1,21 +1,21 @@
-# Installing and updating RoCore
+# Installing and updating rocore
 
-RoCore distributes the compiled plugin on the `main` branch of `kinetixia/RoCore`. Each update includes the source, compiled server, CLI, skills, kit and version metadata. No GitHub Release or tag is required. Test new builds locally before publishing the branch.
+rocore distributes the compiled plugin on the `main` branch of `kinetixia/rocore`. Each update includes the source, compiled server, CLI, skills, kit and version metadata. No GitHub Release or tag is required. Test new builds locally before publishing the branch.
 
 ## Choose a launcher
 
-**Claude Code marketplace.** Run `/plugin marketplace add kinetixia/RoCore` and `/plugin install rocore@rocore`. Claude Code turns auto-update off for marketplaces that Anthropic doesn't run, so switch it on once:
+**Claude Code marketplace.** Run `/plugin marketplace add kinetixia/rocore` and `/plugin install rocore@rocore`. Claude Code turns auto-update off for marketplaces that Anthropic doesn't run, so switch it on once:
 
 1. Type `/plugin` and open **Marketplaces**.
 2. Choose **rocore**, then **Enable auto-update**.
 
 From then on Claude Code fetches new versions when it starts. They work after a restart or `/reload-plugins`. A plugin can't flip this switch for you. `updates status` recognizes this kind of installation and repeats these steps.
 
-**Standalone ZIP or checkout.** Extract the distribution outside game projects. Node.js 20+ runs the checked-in JavaScript directly. Use `claude --plugin-dir "/absolute/path/to/RoCore"` from the game directory for a fixed copy. The original 0.1.0 launcher predates managed updates. Install 0.8.0 or a later copy once and run `updates enable`. Later versions then arrive by themselves, including the checks around edits. Check your version with `node dist/cli.js --version`.
+**Standalone ZIP or checkout.** Extract the distribution outside game projects. Node.js 20+ runs the checked-in JavaScript directly. Use `claude --plugin-dir "/absolute/path/to/rocore"` from the game directory for a fixed copy. The original 0.1.0 launcher predates managed updates. Install 0.8.0 or a later copy once and run `updates enable`. Later versions then arrive by themselves, including the checks around edits. Check your version with `node dist/cli.js --version`.
 
 ## Standalone update controls
 
-Checks are off initially. In a trusted standalone RoCore installation use
+Checks are off initially. In a trusted standalone rocore installation use
 
 ```sh
 node dist/cli.js updates status
@@ -41,7 +41,7 @@ In PowerShell use `claude --plugin-dir (node "$PLUGIN/dist/cli.js" updates path)
 
 ## Trust and rollback
 
-The client only reads the official `https://raw.githubusercontent.com/kinetixia/RoCore/main/` channel. It verifies the size and SHA-256 digest of each file against `updates/stable.json`, checks permitted paths, package and plugin versions, server launch settings and static imports, and reuses matching local files. Any newly selected runtime can execute code on your machine. The manifest and runtime share one HTTPS origin. A matching digest does not independently authenticate the publisher. Use a fixed verified checkout or disable updates if you need a pinned version.
+The client only reads the official `https://raw.githubusercontent.com/kinetixia/rocore/main/` channel. It verifies the size and SHA-256 digest of each file against `updates/stable.json`, checks permitted paths, package and plugin versions, server launch settings and static imports, and reuses matching local files. Any newly selected runtime can execute code on your machine. The manifest and runtime share one HTTPS origin. A matching digest does not independently authenticate the publisher. Use a fixed verified checkout or disable updates if you need a pinned version.
 
 Managed copies live below `~/.rocore-updates/`, separated by the original installation path. The client stages and verifies a complete version before switching. Interrupted checks, mismatched downloads and unusable cached copies leave a verified fallback or the original installation available. An interrupted writer may leave a temporary lock for up to ten minutes. Game files and the original installation are preserved. No package installation, Git command or install script is required.
 

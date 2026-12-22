@@ -30,8 +30,8 @@ Both medians increased in this run. The table uses the paired samples under `pre
 | Without plugin, all files | 264,954 | 264,954 |
 | Without plugin, keyword-matched files | 28,593 | 28,593 |
 | Without plugin, matched lines and paths only | 1,725 | 1,725 |
-| RoCore, first page only | 342 | 204 |
-| RoCore, all pages, adaptive catalog, refresh, skill and flagged files | 8,982 | 9,008 |
+| rocore, first page only | 342 | 204 |
+| rocore, all pages, adaptive catalog, refresh, skill and flagged files | 8,982 | 9,008 |
 
 The last row is unchanged from [0.4.0](bench/local-040.json). Matched lines omit surrounding code. Estimates use character count divided by four, rounded up. No paid model calls were made.
 
@@ -55,8 +55,8 @@ The new scan took longer in this run. Reproduce with `node scripts/bench.mjs /pa
 | Without plugin, all files | 264,954 | 264,954 |
 | Without plugin, keyword-matched files | 28,593 | 28,593 |
 | Without plugin, matched lines and paths only | 1,725 | 1,725 |
-| RoCore, first page only | 342 | 204 |
-| RoCore, all pages, adaptive catalog, refresh, skill and flagged files | 8,982 | 9,008 |
+| rocore, first page only | 342 | 204 |
+| rocore, all pages, adaptive catalog, refresh, skill and flagged files | 8,982 | 9,008 |
 
 The last row is unchanged from 0.3.0. Matched lines alone cost less and omit surrounding code. Estimates use character count divided by four. No paid model calls, gameplay FPS, Studio replication results or device measurements are represented here. The optional profiler fields in tests are artificial inputs.
 
@@ -68,7 +68,7 @@ On Linux x64 and Node 24.22.3, the generator produced 1,000 scripts with 20 fram
 
 | Estimated text input | Opus | Sonnet |
 |---|---:|---:|
-| Read all files without RoCore | 264,954 | 264,954 |
+| Read all files without rocore | 264,954 | 264,954 |
 | Read 100 keyword-matched files | 28,593 | 28,593 |
 | Matched lines and paths only | 1,725 | 1,725 |
 | 0.2.1 initial adaptive catalog, skill, all pages and flagged files | 8,011 | 8,031 |
@@ -91,7 +91,7 @@ Under steady load all three stayed within budget. The adaptive policies delayed 
 
 Run `node scripts/bench.mjs <built-0.2.1-directory>` and `npm run bench:budget`. The latter requires a local Luau CLI or `LUAU_BIN`.
 
-## RoCore 0.2.0 · Local benchmarks
+## rocore 0.2.0 · Local benchmarks
 
 [Project measurements](bench/local-020.json) · [Luau measurements](bench/kit-020.json) · [Reproduction scripts](scripts/)
 
@@ -99,7 +99,7 @@ Run `node scripts/bench.mjs <built-0.2.1-directory>` and `npm run bench:budget`.
 
 Both revisions reviewed the same generated files on Linux x64 and Node.js v24.22.3. We used the original 0.1.0 distribution from commit `0c23c13` and the compiled 0.2.0 distribution. The script alternates their order for nine rounds per condition. Values below are medians. No network calls, Studio sessions or paid model requests were involved.
 
-| Task | Without RoCore | 0.1.0 | 0.2.0 |
+| Task | Without rocore | 0.1.0 | 0.2.0 |
 | --- | ---: | ---: | ---: |
 | Candidate modules found among 1,000 scripts | 100 by keyword | 20 | 20 |
 | Empty parser cache | — | 445.81 ms | 221.37 ms |
@@ -148,22 +148,22 @@ In the synthetic [lab example](examples/lab/plan.json), the median p95 improved 
 
 ## Reproduce 0.2.0
 
-Build with `npm ci` and `npm test`. Run `npm run test:luau` and `npm run bench:luau` with Luau on PATH or in `LUAU_BIN`. Use `npm run bench` for current-only measurements. To compare versions, extract a trusted checkout of 0.1.0 with its compiled dist folder and run `node scripts/bench.mjs /path/to/old/RoCore`. This imports JavaScript from that directory. Use only a verified distribution. Each run replaces the corresponding 0.2.0 results file. Use `node scripts/lab-demo.mjs` to generate the example comparison dashboard.
+Build with `npm ci` and `npm test`. Run `npm run test:luau` and `npm run bench:luau` with Luau on PATH or in `LUAU_BIN`. Use `npm run bench` for current-only measurements. To compare versions, extract a trusted checkout of 0.1.0 with its compiled dist folder and run `node scripts/bench.mjs /path/to/old/rocore`. This imports JavaScript from that directory. Use only a verified distribution. Each run replaces the corresponding 0.2.0 results file. Use `node scripts/lab-demo.mjs` to generate the example comparison dashboard.
 
-## Archive · RoCore 0.1.0
+## Archive · rocore 0.1.0
 
 This release includes three reproducible experiments. The results describe a generated Luau project and synthetic workloads in a standalone Luau VM. No Claude API calls, live Roblox servers or Studio rendering sessions were used.
 
 [Raw project measurements](bench/local-010.json) · [Raw Luau measurements](bench/kit-010.json) · [Fixture](examples/README.md)
 
-### 1. Reviewing a project with and without RoCore
+### 1. Reviewing a project with and without rocore
 
 The task is to inspect every `GetDescendants` call that runs each frame. The generator creates 1,000 modules (1,032,815 source bytes). Exactly 100 contain the call. Of those, 80 invoke the helper once and 20 attach it to Heartbeat. The test asserts the exact flagged file list.
 
 | Local method | Result on this corpus |
 | --- | ---: |
-| Keyword search without RoCore | 100 matching modules |
-| RoCore call analysis | 20 of 20 repeated sites |
+| Keyword search without rocore | 100 matching modules |
+| rocore call analysis | 20 of 20 repeated sites |
 | One-time calls incorrectly marked repeated | 0 of 80 |
 | Full review, empty parse cache, median of seven | 353.50 ms |
 | Full review, 1,000 cached parses, median of seven | 158.53 ms |
@@ -172,19 +172,19 @@ The benchmark uses Node.js v24.22.3 on Linux x64. Both timed paths enumerate, re
 
 ### Context volume
 
-The estimate is `ceil(character count / 4)`. It approximates how much text could enter a model context. It does not measure a tokenizer, an actual model session or a bill. Opus and Sonnet are names for two RoCore output modes.
+The estimate is `ceil(character count / 4)`. It approximates how much text could enter a model context. It does not measure a tokenizer, an actual model session or a bill. Opus and Sonnet are names for two rocore output modes.
 
 | Material provided for review | Estimated tokens |
 | --- | ---: |
 | Without plugin, every file and path | 264,954 |
 | Without plugin, only 100 matching lines and paths | 1,725 |
 | Without plugin, all 100 matching files and paths | 28,593 |
-| RoCore Opus, first nine findings | 505 |
-| RoCore Sonnet, first four findings | 145 |
-| RoCore Opus, all pages, catalog, optimization instructions and 20 complete flagged files | 8,670 |
-| RoCore Sonnet, same coverage | 8,231 |
+| rocore Opus, first nine findings | 505 |
+| rocore Sonnet, first four findings | 145 |
+| rocore Opus, all pages, catalog, optimization instructions and 20 complete flagged files | 8,670 |
+| rocore Sonnet, same coverage | 8,231 |
 
-Compared with reading all keyword-matched files, the two complete RoCore workflows reduce the estimated input by **69.7%** and **71.2%** on this task. The total includes 968 estimated tokens for the serialized tool catalog, 641 for the optimization skill, 5,904 for the selected files and 1,157 or 718 for all finding pages. It excludes user prompts, other skills, protocol wrappers, assistant messages, additional code reads, edits and retests.
+Compared with reading all keyword-matched files, the two complete rocore workflows reduce the estimated input by **69.7%** and **71.2%** on this task. The total includes 968 estimated tokens for the serialized tool catalog, 641 for the optimization skill, 5,904 for the selected files and 1,157 or 718 for all finding pages. It excludes user prompts, other skills, protocol wrappers, assistant messages, additional code reads, edits and retests.
 
 A keyword-only result is smaller than either complete workflow. Here it does not show how the helper is invoked. A capable developer or model could request narrower excerpts or use other local tools. No universal savings percentage follows from this benchmark.
 
@@ -192,7 +192,7 @@ A keyword-only result is smaller than either complete workflow. Here it does not
 
 Tests use the official standalone Luau 0.680 CLI built locally in release mode, commit `e190754565fd9aae95d81007902fe184193b0689`, with `-O2`. The comparison uses in-memory tables and mock services. Installing the plugin alone does not change game performance. Each measured variant explicitly integrates the indicated module.
 
-| Workload | Simple implementation | With RoCore kit |
+| Workload | Simple implementation | With rocore kit |
 | --- | ---: | ---: |
 | Select 100 marked objects among 10,000 over 600 passes | 56.2649 ms | 2.7379 ms with TagIndex |
 | Factory calls for 60 bursts of ten disposable tables | 600 | 10 with Pool |

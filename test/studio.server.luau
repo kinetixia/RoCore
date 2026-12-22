@@ -8,14 +8,14 @@ local function spawnMarker(character)
     if not root then return end
     task.wait(4)
     local p = Instance.new("Part")
-    p.Name, p.Anchored, p.CanCollide, p.Transparency = "RoCoreStudioFixture", true, false, 1
+    p.Name, p.Anchored, p.CanCollide, p.Transparency = "rocoreStudioFixture", true, false, 1
     p.Position, p.Parent = root.Position + Vector3.new(0, 5, 0), workspace
     game:GetService("Debris"):AddItem(p, 18)
-    tags:AddTag(p, "RoCoreStudioFixture")
+    tags:AddTag(p, "rocoreStudioFixture")
     task.wait(5)
-    tags:RemoveTag(p, "RoCoreStudioFixture")
+    tags:RemoveTag(p, "rocoreStudioFixture")
     task.wait(2)
-    tags:AddTag(p, "RoCoreStudioFixture")
+    tags:AddTag(p, "rocoreStudioFixture")
     task.wait(4)
     p:Destroy()
 end

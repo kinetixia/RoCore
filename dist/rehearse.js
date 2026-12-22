@@ -129,10 +129,10 @@ export function measure({ raw, world, problems }) {
     return { ...total, callbacks, loads, calls };
 }
 export const enabled = () => process.env.ROCORE_REHEARSAL !== "off";
-/** Play the project, or read the finished run of the same code, also one that PlayerMind played. */
+/** Play the project, or read the finished run of the same code, also one that playermind played. */
 export async function play(root, o = {}, signal) {
-    let world;
-    if (o.source === "studio") {
+    let world = o.world;
+    if (!world && o.source === "studio") {
         const scripts = session(root).code?.scripts;
         if (!scripts?.length)
             return null;

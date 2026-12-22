@@ -2,7 +2,7 @@
 
 ## Connect Roblox Studio
 
-RoCore uses the MCP server that comes with Roblox Studio on Windows and macOS. Open your place, then **Assistant**, **... > Settings > MCP Servers** (**Manage MCP Servers** in older versions), and turn on **Enable Studio as MCP server**. Run `/rocore:profile` to check that RoCore finds the place. This doesn't work from Claude on the web, because Studio runs on your computer.
+rocore uses the MCP server that comes with Roblox Studio on Windows and macOS. Open your place, then **Assistant**, **... > Settings > MCP Servers** (**Manage MCP Servers** in older versions), and turn on **Enable Studio as MCP server**. Run `/rocore:profile` to check that rocore finds the place. This doesn't work from Claude on the web, because Studio runs on your computer.
 
 ## Measure from Claude Code
 
@@ -12,14 +12,14 @@ RoCore uses the MCP server that comes with Roblox Studio on Windows and macOS. O
 
 Each capture is saved in `.rocore/imports/` with the place, device, graphics quality, player count, instance count and a hash of the running code. Pairs with other conditions are refused. The instance count may differ by 5%. A scan with source `studio` has the same code hash, so matched profiler spans can raise the priority of a finding.
 
-When PlayerMind has a live run open, a summary also goes to `.rocore/playtests/` and joins that run. A simulated phone changes the screen and input. Measure on a real phone before judging mobile performance.
+When playermind has a live run open, a summary also goes to `.rocore/playtests/` and joins that run. A simulated phone changes the screen and input. Measure on a real phone before judging mobile performance.
 
 This connection was tested against a simulated Studio and the official Luau runtime. It still needs a check in Roblox Studio itself. If it fails, use the manual steps below.
 
 ## Capture by hand
 
 1. Pick a specific route and repeatable input. Record the device, target Hz, graphics quality, player count, resolution, camera position, warm-up and streaming state outside the JSON. Keep cold-start tests separate from steady-state ones.
-2. Run `node /path/to/RoCore/dist/cli.js init` in the game project. Run the same CLI with `probe client` to print the Luau probe. Use `probe server` for Heartbeat intervals. Read the snippet before running it.
+2. Run `node /path/to/rocore/dist/cli.js init` in the game project. Run the same CLI with `probe client` to print the Luau probe. Use `probe server` for Heartbeat intervals. Read the snippet before running it.
 3. Start a **local Studio playtest** and select the correct client or server context. For a tool that returns the last Luau value, run the snippet unchanged. In a Studio Command Bar that expects a print, wrap the entire snippet as shown below. Leave the playtest running, without pausing or resizing it.
 
 ```luau
@@ -46,7 +46,7 @@ For optional measurements and comparability checks, see [attaching profiler evid
 
 ## Regular spikes
 
-A loop with `task.wait(1)` that does too much work causes a stutter every second. RoCore looks for spikes that keep such a beat and lists the loops in your code whose wait fits. It measures the pause between two spikes, because the pause stays the same when the work takes longer. For work that a loop hands to another thread it also tries the time between the starts. Two loops with the same wait look the same, and so does a plugin or a bought model. Change the wait of one loop in a test copy. If the spikes follow, you found it.
+A loop with `task.wait(1)` that does too much work causes a stutter every second. rocore looks for spikes that keep such a beat and lists the loops in your code whose wait fits. It measures the pause between two spikes, because the pause stays the same when the work takes longer. For work that a loop hands to another thread it also tries the time between the starts. Two loops with the same wait look the same, and so does a plugin or a bought model. Change the wait of one loop in a test copy. If the spikes follow, you found it.
 
 Simulated 12-second recordings with a known loop, random hitches in half of them, at 30, 60 and 144 frames per second. The ranges cover three random seeds with 100 recordings each. The method was settled before these seeds were run. The middle column is version 0.7.0 on the same recordings.
 
@@ -62,7 +62,7 @@ Simulated 12-second recordings with a known loop, random hitches in half of them
 | 0.5 s, work in another thread | 60–70% | 100% |
 | 0.5 s next to a second loop of 2 s | 49–56% | 97–100% |
 
-A 3-second loop runs only three or four times in 12 seconds. In a 30-second recording it was named in 88–95%. When a recording is too short for a loop in your code, RoCore says so.
+A 3-second loop runs only three or four times in 12 seconds. In a 30-second recording it was named in 88–95%. When a recording is too short for a loop in your code, rocore says so.
 
 Random hitches were taken for a beat in none of 600 recordings per seed. The simulated loops wait the way the method expects, so read these figures as a check of the method. Real games are messier. Run `node scripts/rhythm-bench.mjs 101` to repeat a seed.
 
@@ -70,7 +70,7 @@ The spike also appears in a [simulated run](guide.md#count-the-work-without-stud
 
 ## Change or noise
 
-Two recordings of the same code never match exactly. RoCore resamples blocks of neighbouring frames and shows the range that holds the p95 change in 95% of the draws. A range that includes no change is reported as unclear. In the simulation, identical code was called different in 0–1.3% of 300 pairs per seed, and a 15% slowdown was always noticed. A flat 5% limit raised about as many false alarms, 1.0–1.3%, and can't tell a short noisy recording from a long steady one. The range covers noise inside the two recordings. It can't see that you took another route.
+Two recordings of the same code never match exactly. rocore resamples blocks of neighbouring frames and shows the range that holds the p95 change in 95% of the draws. A range that includes no change is reported as unclear. In the simulation, identical code was called different in 0–1.3% of 300 pairs per seed, and a 15% slowdown was always noticed. A flat 5% limit raised about as many false alarms, 1.0–1.3%, and can't tell a short noisy recording from a long steady one. The range covers noise inside the two recordings. It can't see that you took another route.
 
 ## Import contract
 
@@ -98,7 +98,7 @@ For repeated measurements put one plan and 6–24 distinct JSON captures inside 
 }
 ```
 
-Run `node /path/to/RoCore/dist/cli.js lab plan.json --report` from the game root. Use `rocore_lab` with `file` set to `plan.json` through MCP. The default target is 60 Hz. The default minimum is 100 samples for each capture. All other thresholds are optional integers.
+Run `node /path/to/rocore/dist/cli.js lab plan.json --report` from the game root. Use `rocore_lab` with `file` set to `plan.json` through MCP. The default target is 60 Hz. The default minimum is 100 samples for each capture. All other thresholds are optional integers.
 
 | Budget | Range | Check |
 | --- | --- | --- |

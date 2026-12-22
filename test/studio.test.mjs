@@ -122,7 +122,7 @@ test("baseline and guard work on Studio code and do not mix sources", async t =>
   assert.equal((await guard(root)).data.changedScope, true);
 });
 
-test("measure saves a valid capture and hands it to the open PlayerMind run", async t => {
+test("measure saves a valid capture and hands it to the open playermind run", async t => {
   const scripts = await island();
   await open(t, [{ id: "a", name: "Beacon Island!", playing: true, scripts, server: { players: 2, instances: 900 },
     client: { width: 844, height: 390, touch: true, keyboard: false, mouse: false, gamepad: false, quality: 4, players: 2 } }], { wrap: true });
@@ -130,7 +130,7 @@ test("measure saves a valid capture and hands it to the open PlayerMind run", as
   await put(root, ".playermind/playtest.json", playtest({ device: "phone", players: 2 }));
   const r = await studio(root, { action: "measure" });
   assert.match(r.text, /client · phone · 2 player\(s\) · 900 instances/);
-  assert.match(r.text, /Added to PlayerMind run/);
+  assert.match(r.text, /Added to playermind run/);
   const capture = JSON.parse(await fs.readFile(join(root, ".rocore/imports", r.data.file), "utf8"));
   assert.deepEqual(capture.conditions, { scene: "Beacon-Island", device: "phone", settings: "quality-4", players: 2, instances: 900 });
   const given = JSON.parse(await fs.readFile(join(root, `.rocore/playtests/${run}-client.json`), "utf8"));
@@ -184,7 +184,7 @@ test("measure refuses a stopped place and keeps going without optional facts", a
   await assert.rejects(studio(root, { action: "measure", side: "server" }), /not available/);
 });
 
-test("a stale, malformed or linked PlayerMind file is ignored", async t => {
+test("a stale, malformed or linked playermind file is ignored", async t => {
   await open(t, [{ id: "a", name: "X", playing: true, scripts: [] }]);
   for (const text of [playtest({ runId: "../../x" }), playtest({ startedAt: "2020-01-01T00:00:00Z" }), playtest({ device: "../x" }), "[]", "{"]) {
     const root = await makeRoot(t);

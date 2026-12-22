@@ -52,7 +52,7 @@ function LatestQueue:flush(maxKeys, consume)
             sent += 1
         else
             errors += 1
-            warn("RoCore consumer failed", err)
+            warn("rocore consumer failed", err)
         end
     end
     self.running = false

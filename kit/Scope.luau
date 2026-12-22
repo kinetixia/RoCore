@@ -25,7 +25,7 @@ function Scope:destroy()
     for i = #self.cleanups, 1, -1 do
         local ok, err = pcall(self.cleanups[i])
         self.cleanups[i] = nil
-        if not ok then warn("RoCore cleanup failed", err) end
+        if not ok then warn("rocore cleanup failed", err) end
     end
 end
 

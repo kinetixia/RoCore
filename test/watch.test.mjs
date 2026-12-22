@@ -1,4 +1,4 @@
-// RoCore around edits, without any command: reference, news, reminder and silence.
+// rocore around edits, without any command: reference, news, reminder and silence.
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs/promises";
@@ -161,4 +161,15 @@ test("the packaged hooks run the built script, and no skill brings hooks of its 
   assert.equal(run(event("PostToolUse","a.luau"),[],{ROCORE_GUARD:"off"}),"");
   assert.match(JSON.parse(run(event("PostToolUse","a.luau"))).hookSpecificOutput.additionalContext,/1 high/);
   assert.equal(JSON.parse(run({hook_event_name:"Stop",session_id:"s1"})).decision,"block");
+});
+test("a damaged accepted checkpoint says what to do",async t=>{
+  const root=await makeRoot(t);
+  await put(root,"a.luau",BUSY);
+  await guard(root,{source:"folder",accept:true});
+  await put(root,".rocore/guard/accepted.json","{ broken");
+  await assert.rejects(guard(root,{source:"folder"}),/accepted\.json is damaged.*accept it again.*or delete the file/s);
+  const r=spawnSync(process.execPath,["dist/hook.js"],{input:JSON.stringify(event("PostToolUse","a.luau")),encoding:"utf8",env:{...process.env,CLAUDE_PROJECT_DIR:root}});
+  assert.match(JSON.parse(r.stdout).hookSpecificOutput.additionalContext,/is damaged/);
+  await guard(root,{source:"folder",accept:true});
+  await guard(root,{source:"folder"});
 });

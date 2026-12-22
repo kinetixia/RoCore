@@ -131,7 +131,7 @@ export function render(scan, delta, profile, lab, decision, rehearsed) {
     const digest = createHash("sha256").update(script).digest("base64");
     return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${digest}'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>RoCore · Performance review</title>
+<title>rocore · Performance review</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0a131b;color:#eef6fa;font:16px/1.53 system-ui,sans-serif;font-variant-numeric:tabular-nums}
 main{width:min(1120px,93%);margin:38px auto}nav,h2,h3,summary,.filters{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -144,9 +144,9 @@ input,select,button{background:#132431;color:#fff;border:1px solid #37505f;borde
 .filters{margin:20px 0;flex-wrap:wrap}details{margin:8px 0;overflow-wrap:anywhere}summary{cursor:pointer;padding:16px;list-style:none}summary:hover{background:#183142;border-radius:12px}summary::-webkit-details-marker{display:none}summary div{flex:1;font-weight:640}summary b{width:75px}code{display:block;margin-top:4px;font-family:ui-monospace,monospace}
 .high{color:#ff9475}.medium{color:#f3ce78}.low{color:#8fbaff}.body{padding:12px 24px 24px;border-top:1px solid #2a4352}details[open] summary span{color:#6ce9bb}.load{margin:14px 0}.load i{display:block;height:12px;border-radius:3px;margin:5px 0;background:#6ce9bb}.load i.server{background:#8fbaff}.trace{width:100%;height:175px;background:repeating-linear-gradient(#192f3b 0 1px,#0b1821 1px 25%);margin-top:20px;border-radius:6px}footer{border-top:1px solid #28404a;padding:20px 0}button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #6ce9bb;outline-offset:3px}
 @media(max-width:700px){.numbers{grid-template-columns:1fr 1fr}.stat{padding:12px}summary{display:grid;grid-template-columns:1fr auto}summary div{grid-column:1/-1;grid-row:2}.filters input{flex-basis:100%}select{flex:1;min-width:0}h3{display:block}h3 span{display:block}}
-</style></head><body><main><nav><strong><i></i>RoCore</strong><span>LOCAL REPORT &nbsp; / &nbsp; v${VERSION}</span></nav>
+</style></head><body><main><nav><strong><i></i>rocore</strong><span>LOCAL REPORT &nbsp; / &nbsp; v${VERSION}</span></nav>
 <h1>${lab ? "Playtest comparison" : scan ? "Performance review" : rehearsed && !profile ? "Rehearsal" : "Frame timing"}</h1>
 ${lab ? runTable(lab) : ""}${profile ? timing(profile) : ""}${decision ? `<section><h2>Next step · ${esc(decision.action)}</h2><code>${esc(decision.at ?? "")}</code><p>${esc(decision.reason)}</p><p>${esc(decision.next)}</p><p>Check · ${esc(decision.verify)}</p></section>` : ""}${rehearsed ? work(rehearsed) : ""}${scan ? findings(scan, delta) : ""}
-<footer>RoCore · Kinetixia &nbsp; / &nbsp; Offline report · No game scripts or raw recordings embedded.</footer>
+<footer>rocore · Kinetixia &nbsp; / &nbsp; Offline report · No game scripts or raw recordings embedded.</footer>
 </main><script>${script}</script></body></html>`;
 }

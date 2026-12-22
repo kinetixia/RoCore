@@ -1,4 +1,4 @@
-// Can RoCore tell a regular spike from random ones, and a change from noise? Simulated
+// Can rocore tell a regular spike from random ones, and a change from noise? Simulated
 // frame times with a known answer. No Studio and no game.
 import { findRhythm, matchTimers } from "../dist/rhythm.js";
 import { certainty, pairedChance } from "../dist/noise.js";

@@ -44,7 +44,7 @@ export const tools = [
     file:str("Plan JSON filename in .rocore/imports"),report,
   },["file"],false,(root,a,signal)=>lab(root,String(a.file),a.report===true,signal)),
   tool("guard","Check performance changes since an accepted checkpoint. Omit accept for a read-only check.",{
-    accept:{type:"boolean",description:"Explicitly replace checkpoint after review"}, embedded, source, session:str("Session code from a RoCore message"),
+    accept:{type:"boolean",description:"Explicitly replace checkpoint after review"}, embedded, source, session:str("Session code from a rocore message"),
   },[],false,(root,a,signal)=>guard(root,{accept:a.accept as boolean|undefined,embedded:a.embedded as boolean|undefined,source:a.source as Source|undefined},signal)),
   tool("scan","Rank Luau and scene work. Choose a next step from callbacks, optional baseline and timing evidence.", {
     embedded, source, baseline:str("Compare to a saved name"), domain:str("Filter",domains), mode:str("Detail",["opus","sonnet"]),
@@ -56,7 +56,7 @@ export const tools = [
   tool("baseline","Save a named complete scan under .rocore without overwriting.",{
     embedded, source, name:str("Short baseline name"),
   },["name"],false,(root,a,signal)=>review(root,{save:String(a.name),embedded:a.embedded as boolean|undefined,source:a.source as Source|undefined},signal)),
-  tool("studio","Find the open Roblox Studio place (detect) or measure frame timing in its running playtest and name the loop behind regular spikes (measure). Reads only. Timing joins an open PlayerMind run.",{
+  tool("studio","Find the open Roblox Studio place (detect) or measure frame timing in its running playtest and name the loop behind regular spikes (measure). Reads only. Timing joins an open playermind run.",{
     action:str("Default detect",actions), side:str("Default client",["client","server"]), place:str("Place name, place ID or studio ID when several are open"), target:int(15,240), seconds:{...int(5,30),description:"Recording length, default 12. Slow loops need 4 rounds"},
   },[],false,(root,a,signal)=>studio(root,a,signal)),
   tool("explain","Inspect one optimization rule or list all rule IDs.",{rule:str("Rule ID")},[],true,(_,a)=>explain(a.rule as string|undefined)),
@@ -86,7 +86,7 @@ export function createCatalog(adaptive=false) {
   },["group"],false,(_,a)=>{
     group=a.group as Group;
     pinned=group!=="core";
-    return {text:"RoCore catalog · "+group,data:{group}};
+    return {text:"rocore catalog · "+group,data:{group}};
   });
   return {
     adaptive,

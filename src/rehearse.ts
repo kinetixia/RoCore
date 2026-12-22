@@ -144,12 +144,12 @@ export function measure({raw, world, problems}: Pick<Rehearsal,"raw"|"world"|"pr
   return {...total,callbacks,loads,calls};
 }
 
-export interface Ask { fresh?: boolean; saved?: boolean; place?: string; source?: "folder"|"studio"; seconds?: number }
+export interface Ask { world?: World; fresh?: boolean; saved?: boolean; place?: string; source?: "folder"|"studio"; seconds?: number }
 export const enabled = () => process.env.ROCORE_REHEARSAL!=="off";
-/** Play the project, or read the finished run of the same code, also one that PlayerMind played. */
+/** Play the project, or read the finished run of the same code, also one that playermind played. */
 export async function play(root: string, o: Ask={}, signal?: AbortSignal): Promise<Rehearsal|null> {
-  let world: World | undefined;
-  if (o.source==="studio") {
+  let world = o.world;
+  if (!world && o.source==="studio") {
     const scripts = session(root).code?.scripts;
     if (!scripts?.length) return null;
     world = looseWorld(scripts.flatMap(s=>s.text===undefined || s.disabled ? [] : [{path:s.instancePath,side:s.side,text:s.text,file:s.path}]));

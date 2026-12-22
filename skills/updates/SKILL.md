@@ -1,10 +1,10 @@
 ---
 name: updates
-description: "Explain, check, enable or roll back RoCore standalone updates. Use for installation version and marketplace refresh questions."
+description: "Explain, check, enable or roll back rocore standalone updates. Use for installation version and marketplace refresh questions."
 disable-model-invocation: true
 ---
 
-# Manage RoCore versions
+# Manage rocore versions
 
 Identify the installation source first. A Claude Code marketplace install uses the client's marketplace update controls. For a trusted standalone copy run Node on `${CLAUDE_PLUGIN_ROOT}/dist/cli.js` with `updates status`. Use the original installation for launch and rollback. Never copy an updater from a game workspace.
 

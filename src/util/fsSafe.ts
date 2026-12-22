@@ -128,7 +128,7 @@ export async function writeTextAtomic(file: string, text: string): Promise<void>
 }
 
 /**
- * Read a JSON file RoCore owns. Symlinks are refused (a hostile project
+ * Read a JSON file rocore owns. Symlinks are refused (a hostile project
  * could point .rocore/baselines/main.json at a private file), and parse errors
  * never echo file content back to the caller.
  */

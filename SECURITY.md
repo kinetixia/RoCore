@@ -18,14 +18,14 @@ Run the plugin distribution from a location you trust, separate from the project
 - Each run has a time limit, a memory limit and a step limit per script. Its report is parsed as data and redacted.
 - A saved result is used only when the hashes of the code and of the simulator match and its shape is valid. Anyone who can edit the project folder can still forge local evidence.
 - Place files are read with limits on size, count and depth, and every read is checked against the end of the file.
-- While one plugin runs a game, a lock file with a process number lies in the system's temporary folder. It holds no project data.
+- While one plugin runs a game, a lock file with a process number lies in the system's temporary folder. It holds no project data. The process that runs a game after an edit is the plugin's own hook file, started with fixed arguments. It ends after its time limit, or as soon as newer code is waiting.
 
 ## Studio connection
 
 - The launcher is used only from Roblox's standard install location. A project cannot configure another program. The child process gets a minimal environment without tokens or keys.
-- Only Luau that ships with RoCore is sent. It contains no text from the project, tool arguments or a model. The scripts read properties and return data. A timing probe runs only in a playing Studio session.
+- Only Luau that ships with rocore is sent. It contains no text from the project, tool arguments or a model. The scripts read properties and return data. A timing probe runs only in a playing Studio session.
 - Replies are size-limited and checked field by field. Script text is verified by length and two checksums. Names are cleaned before they appear in paths. A Studio version that does not accept a `studio_id` is refused, so the wrong window is never read.
-- Files exchanged with PlayerMind are read without following links and accepted only with the expected fields and ranges. Anyone who can edit the project folder can still forge local evidence.
+- Files exchanged with playermind are read without following links and accepted only with the expected fields and ranges. Anyone who can edit the project folder can still forge local evidence.
 
 ## Write operations
 

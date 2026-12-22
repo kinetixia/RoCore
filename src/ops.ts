@@ -49,7 +49,7 @@ export async function review(root: string, opts: Options = {}, signal?: AbortSig
   const hold = !!(partial || blocking || over || measured?.regression?.exceeded || measured?.warning);
   const { studio } = scanResult;
   const lines = [
-    `RoCore · ${scripts} scripts / ${scenes.length} scenes · ${counts.high} high, ${counts.medium} medium, ${counts.low} low`,
+    `rocore · ${scripts} scripts / ${scenes.length} scenes · ${counts.high} high, ${counts.medium} medium, ${counts.low} low`,
     ...(studio ? [`Read from Studio · ${studio.name} · ${studio.reason}. Script text stays in memory. Paths under studio/ name instances.`] : []),
     `Gate ${hold ? "HOLD" : "CLEAR"} · ${blocking} ${delta ? "new " : ""}findings at ${severity[cutoff]} or above${partial?" · INCOMPLETE":""}${over ? " · p95 above target" : ""}${measured?.warning ? " · incompatible captures" : ""}${measured?.regression?.exceeded ? " · p95 regression" : ""}`,
     ...(scanResult.frequencyNotes ?? []).slice(0, 3),

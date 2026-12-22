@@ -15,7 +15,7 @@ import { VERSION, type Result } from "./types.js";
 import { stripControl } from "./util/redact.js";
 import { folder } from "./util/workspace.js";
 
-const help = `RoCore ${VERSION} · Roblox performance tools
+const help = `rocore ${VERSION} · Roblox performance tools
   lab PLAN.json [--report]           compare 3–12 pairs against timing budgets
   guard [--accept] [--embedded]      review changes or accept the current reference
   updates status|path|enable|disable|check|apply|rollback   manage standalone updates
@@ -108,6 +108,6 @@ async function main(argv:string[]) {
   return run(argv);
 }
 if (process.argv[1] && realpathSync(process.argv[1])===fileURLToPath(import.meta.url)) main(process.argv.slice(2)).catch((error:Error)=>{
-  console.error("RoCore · "+stripControl(error.message));
+  console.error("rocore · "+stripControl(error.message));
   process.exitCode=1;
 });

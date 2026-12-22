@@ -39,7 +39,7 @@ A single profile has status `single`. A comparison reports `matched`, `unknown` 
 
 ## Optional Studio smoke test
 
-1. Use a disposable empty Studio place with one local client. Put the eight `kit/*.luau` modules under `ReplicatedStorage/RoCoreKit` using their file stems as ModuleScript names.
+1. Use a disposable empty Studio place with one local client. Put the eight `kit/*.luau` modules under `ReplicatedStorage/rocoreKit` using their file stems as ModuleScript names.
 2. Copy `test/studio.server.luau` into a Script in ServerScriptService and `test/studio.client.luau` into a LocalScript in StarterPlayerScripts. These scripts run only in Studio. Keep them out of production.
 3. Start a client near spawn. Expect one intentional reset warning, queue latency and job timing in Output, then a smoke-test confirmation. The marker must appear, lose its tag, regain it and be destroyed. A timeout is inconclusive. Record all failures.
 4. Repeat with StreamingEnabled on and off, low and high frame rates and a character reset. Separately test walking out of streaming range, teleporting and returning with the camera. Compare the live index to CollectionService and check for retained objects after cleanup. Repeat on the target devices and record their profiles. The smoke script cannot certify streaming eviction, device performance or garbage collection.

@@ -2,8 +2,8 @@
 // The text it returns goes to Claude after every edit, so it holds fixed words and numbers only.
 import * as path from "node:path";
 import { LABELS, enabled, measure, number, play, type LoadKind } from "./rehearse.js";
-import type { Rehearsal } from "./sim/index.js";
-import { PlaceError } from "./sim/place.js";
+import { cutAt, type Rehearsal } from "./sim/index.js";
+import { PlaceError, type World } from "./sim/place.js";
 import { readJson, writeJsonAtomic } from "./util/fsSafe.js";
 import { folder, sessionFile } from "./util/workspace.js";
 
@@ -20,6 +20,8 @@ interface Known {
   whole: boolean;
   /** The last change that was reported, in units per frame. */
   told: { client: number; server: number; loads: string[] };
+  /** Claude was told that the runs end before all their parts are done. */
+  cut?: boolean;
 }
 const amount = (n: unknown): n is number => typeof n==="number" && Number.isFinite(n) && n>=0;
 const list = (v: unknown): v is string[] => Array.isArray(v) && v.length<=5000 && v.every(x=>typeof x==="string" && x.length<=80);
@@ -34,11 +36,11 @@ async function load(root: string, session: string): Promise<Known|null> {
 const save = async (root: string, k: Known) => writeJsonAtomic(path.join(await folder(root,"guard"),sessionFile("work",k.session)),k,false);
 const failing = (r: Rehearsal) => r.problems.filter(p=>(p.kind==="syntax" || p.kind==="error") && p.certainty!=="possible").map(p=>p.key);
 /** A run that was cut short can't show leaks and slow loops, or that they are gone. */
-const whole = (r: Rehearsal) => !r.raw.timeout && !r.raw.broken;
+const whole = (r: Rehearsal) => !cutAt(r.raw) && !r.raw.broken;
 const LATE = new Set<LoadKind>(["leak","spike"]);
 
-async function run(root: string, signal?: AbortSignal) {
-  const r = await play(root,{seconds:15},signal);
+async function run(root: string, signal?: AbortSignal, world?: World) {
+  const r = await play(root,world ? {seconds:25,world} : {seconds:15},signal);
   // null: no scripts, so nothing to count. A run without counts says nothing about the work.
   if (!r) return null;
   if (!r.raw.measure) throw new Error("The simulated run ended before anything was counted.");
@@ -49,10 +51,10 @@ const known = (session: string, {r,w}: Counted): Known => {
   const loads = w.loads.map(l=>l.key).slice(0,5000);
   return {version:1,session,client:w.client,server:w.server,callbacks:w.callbacks.slice(0,5000).map(c=>[c.key,c.perFrame]),loads,errors:failing(r).slice(0,5000),whole:whole(r),told:{client:w.client,server:w.server,loads}};
 };
-/** Count the work before the first edit of a session. */
-export async function countBefore(root: string, session: string, signal?: AbortSignal) {
+/** Count the work before the first edit of a session. `world` is the game as it was then, if it may have changed since. */
+export async function countBefore(root: string, session: string, signal?: AbortSignal, world?: World) {
   if (!enabled() || await load(root,session)) return;
-  const now = await run(root,signal).catch(()=>null);
+  const now = await run(root,signal,world).catch(()=>null);
   if (now) await save(root,known(session,now));
 }
 /** Small differences come from the simulated player taking another way. */
@@ -67,7 +69,7 @@ export interface Count {
   failed?: true;
 }
 /** `open` is the number of high loads after the last edit that could be counted. */
-export async function countAfter(root: string, session: string, file: string, open: number, signal?: AbortSignal): Promise<Count> {
+export async function countAfter(root: string, session: string, files: string[], open: number, signal?: AbortSignal): Promise<Count> {
   if (!enabled()) return {high:0};
   const old = await load(root,session);
   let now: Counted|null;
@@ -77,6 +79,7 @@ export async function countAfter(root: string, session: string, file: string, op
   if (!now) return {high:0};
   // Without a count from before this session there is nothing to compare with.
   if (!old) { await save(root,known(session,now)); return {high:open}; }
+  const one = files.length===1 ? "the" : "an";
   const {r,w} = now, base = new Set(old.loads), told = new Set(old.told.loads);
   const mine = w.loads.filter(l=>l.severity!=="low" && !base.has(l.key) && (old.whole || !LATE.has(l.kind))), news = mine.filter(l=>!told.has(l.key));
   // A script that fails stops working and looks fast, and a run that was cut short misses slow loops.
@@ -91,12 +94,17 @@ export async function countAfter(root: string, session: string, file: string, op
   }
   if (parts.length && !broken) {
     const was = new Map(old.callbacks), grown = w.callbacks.map(c=>({c,by:c.perFrame-(was.get(c.key) ?? 0)})).sort((a,b)=>b.by-a.by)[0];
-    if (grown && grown.by>=500) parts.push(`most of the growth starts ${grown.c.at.file===file ? `at line ${grown.c.at.line} of the edited file` : "in another file"}`);
+    if (grown && grown.by>=500) parts.push(`most of the growth starts ${files.includes(grown.c.at.file) ? `at line ${grown.c.at.line} of ${one} edited file` : "in another file"}`);
   }
-  if (news.length) parts.push(`new: ${news.slice(0,4).map(l=>`${l.severity} ${LABELS[l.kind]}${l.at.file===file ? ` at line ${l.at.line}` : " in another file"}`).join(", ")}${news.length>4 ? ` and ${news.length-4} more` : ""}`);
+  if (news.length) parts.push(`new: ${news.slice(0,4).map(l=>`${l.severity} ${LABELS[l.kind]}${files.includes(l.at.file) ? ` at line ${l.at.line}${files.length===1 ? "" : " of an edited file"}` : " in another file"}`).join(", ")}${news.length>4 ? ` and ${news.length-4} more` : ""}`);
   const gone = kept ? 0 : old.told.loads.filter(k=>!w.loads.some(l=>l.key===k)).length;
   if (gone && !news.length) parts.push(`${gone} thing${gone===1 ? "" : "s"} that stood out ${gone===1 ? "is" : "are"} gone`);
-  if (!parts.length) return {high};
-  await save(root,{...old,told:{client:broken ? old.told.client : w.client,server:broken ? old.told.server : w.server,loads:[...w.loads.map(l=>l.key),...(kept ? old.told.loads : [])].slice(0,5000)}});
-  return {high,text:`Counted in a simulated run, compared with the start of this session: ${parts.join("; ")}. rocore_rehearse shows where.`};
+  // Silence would sound like a pass for what the run never reached.
+  const cut = !!cutAt(r.raw), note = cut && !old.cut ? "The game is heavy and the run was cut short, so slow loops and leaks can be missing. rocore_rehearse gives it more time." : undefined;
+  if (!parts.length) {
+    if (cut!==!!old.cut) await save(root,{...old,cut});
+    return {high,...(note ? {text:note} : {})};
+  }
+  await save(root,{...old,cut,told:{client:broken ? old.told.client : w.client,server:broken ? old.told.server : w.server,loads:[...w.loads.map(l=>l.key),...(kept ? old.told.loads : [])].slice(0,5000)}});
+  return {high,text:`Counted in a simulated run, compared with the start of this session: ${parts.join("; ")}. rocore_rehearse shows where.${note ? " "+note : ""}`};
 }

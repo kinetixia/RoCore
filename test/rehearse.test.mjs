@@ -164,7 +164,7 @@ test("names from the project can't break out of the report or the reply",async t
   assert.equal(r.data.loads.length,1);
   assert.doesNotMatch(await fs.readFile(path.join(root,r.data.report),"utf8"),/<img/);
 });
-test("a run by PlayerMind is used, and a linked data folder is refused",async t=>{
+test("a run by playermind is used, and a linked data folder is refused",async t=>{
   const root=await game(t,{server:"while true do task.wait(1) end"});
   await play(root);
   await fs.mkdir(path.join(root,".playermind"));
@@ -201,11 +201,25 @@ end`;
   assert.deepEqual(await changes({server:spin(2,20)}),[]);
   assert.deepEqual(await changes({client:spin(0.1,20)}),[]);
 });
+test("an edit doesn't wait for a slow run, and its cost is told before Claude finishes",async t=>{
+  const root=await game(t,{client:"local a = 1"});
+  const hook=name=>{
+    const r=spawnSync(process.execPath,[path.resolve("dist/hook.js")],{input:JSON.stringify(event(name,FILE)),encoding:"utf8",env:{...process.env,CLAUDE_PROJECT_DIR:root}});
+    assert.equal(r.status,0,r.stderr);
+    const o=r.stdout ? JSON.parse(r.stdout) : {};
+    return String(o.reason ?? o.hookSpecificOutput?.additionalContext ?? "");
+  };
+  assert.equal(hook("PreToolUse"),"");
+  await put(root,FILE,HEAD+"RunService.RenderStepped:Connect(function()\n\tfor i = 1, 31000 do local _ = i end\nend)");
+  assert.match(hook("PostToolUse"),/counted in the background/);
+  assert.match(hook("Stop"),/new: high heavy frame callback at line 2\b/);
+  assert.equal(hook("Stop"),"","Said once");
+});
 test("both plugins carry the same simulator",async()=>{
   const r=spawnSync(process.execPath,["sim/embed.mjs","--check"],{encoding:"utf8"});
   assert.equal(r.status,0,r.stderr);
   const h=createHash("sha256");
   for (const dir of ["sim","sim/native","sim/runtime","src/sim"]) for (const f of (await fs.readdir(dir,{withFileTypes:true})).filter(f=>f.isFile()).sort((a,b)=>a.name<b.name ? -1 : 1))
     h.update(f.name).update(await fs.readFile(path.join(dir,f.name)));
-  assert.equal(h.digest("hex").slice(0,16),"faba2f98e1721c9a");
+  assert.equal(h.digest("hex").slice(0,16),"0654d169e1f2d80f");
 });

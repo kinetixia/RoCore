@@ -5,11 +5,13 @@
 import * as path from "node:path";
 import { realpathSync, promises as fs } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { guard, key, remember } from "./guard.js";
+import { DamagedCheckpoint, guard, key, remember } from "./guard.js";
 import { isInside, readFileNoFollow, readJson, writeJsonAtomic } from "./util/fsSafe.js";
 import { folder, hash, pruneSessions, sessionFile } from "./util/workspace.js";
 import { rule } from "./rules.js";
 import { countAfter, countBefore, type Count } from "./work.js";
+import { enabled } from "./rehearse.js";
+import { owe, owed, request, settled, work as playApart } from "./sim/background.js";
 import { scriptFile } from "./scan/index.js";
 import { newest } from "./updates/manager.js";
 import type { Finding } from "./types.js";
@@ -32,6 +34,9 @@ interface Watch {
 }
 const STUDIO_EDIT = /^mcp__.{1,100}__multi_edit$/;
 const REPEATED = /\b(?:Heartbeat|RenderStepped|Stepped|PreRender|PreAnimation|PreSimulation|PostSimulation|BindToRenderStep|GetPropertyChangedSignal|Touched|InputChanged|GetDescendants|FireAllClients|while|repeat|wait)\b/;
+const OWN = ".rocore", OTHER = ".playermind";
+/** After an edit: long enough for a small game, short enough not to be in the way. */
+const GLANCE = 2_000;
 const sessionOf = (e: Event) => hash(typeof e.session_id === "string" ? e.session_id.slice(0,200) : "").slice(0,16);
 
 async function load(root: string, id: string): Promise<Watch|null> {
@@ -63,19 +68,39 @@ async function subject(e: Event, root: string) {
   return await roblox(root,name) ? name : undefined;
 }
 
-/** Before the first edit of a session, keep a reference to compare with. */
-export async function beforeEdit(event: unknown, root: string, signal?: AbortSignal) {
+/** The run after an earlier edit has ended by now: keep its counts and what is to be said about them. */
+async function late(root: string, session: string, wait: number, signal?: AbortSignal): Promise<string|undefined> {
+  const o = await owed(root,OWN,session), watch = await load(root,session);
+  if (!o.open || !watch || !await settled(root,OWN,OTHER,session,wait)) return o.text;
+  const was = watch.load ?? 0, c: Count = await countAfter(root,session,o.files,was,signal).catch(()=>({high:was,failed:true as const}));
+  const {unmeasured, ...rest} = watch;
+  await save(root,session,{...rest,load:c.high,asked:watch.asked && c.high<=was && watch.high+c.high>0,...(c.failed ? {unmeasured:true} : {})});
+  const text = [o.text,c.text ?? (c.failed && !unmeasured ? lost(was) : undefined)].filter(Boolean).join(" ").slice(-3500);
+  await owe(root,OWN,session,{files:[],open:false,...(text ? {text} : {}),...(o.told ? {told:true} : {})});
+  return text || undefined;
+}
+const lost = (was: number) => `The work of this edit could not be counted, because the simulated run failed.${was ? ` The ${was} high from before ${was===1 ? "stays" : "stay"} open.` : ""}`;
+
+/**
+ * Before the first edit of a session, keep a reference to compare with. With `entry`, the file of
+ * this hook, the game is played in a process of its own and the edit doesn't wait for it.
+ */
+export async function beforeEdit(event: unknown, root: string, signal?: AbortSignal, entry?: string) {
   const e = event as Event;
   if (!root || e?.hook_event_name!=="PreToolUse" || !await subject(e,root)) return;
   const session = sessionOf(e);
-  if ((await load(root,session))?.session===session) return;
+  if ((await load(root,session))?.session===session) {
+    // This is the last moment at which the game still is what the edit before this one made of it.
+    if (entry && enabled()) await late(root,session,0,signal);
+    return;
+  }
   await pruneSessions(root).catch(()=>{});
   await remember(root,session,undefined,signal);
   await save(root,session,fresh(session));
-  await countBefore(root,session,signal);
+  if (!entry || !enabled() || await request(entry,root,OWN,OTHER,"before",session)) await countBefore(root,session,signal);
 }
 
-export async function afterEdit(event: unknown, root: string, signal?: AbortSignal) {
+export async function afterEdit(event: unknown, root: string, signal?: AbortSignal, entry?: string) {
   const e = event as Event;
   if (!root || e?.hook_event_name!=="PostToolUse") return;
   const session = sessionOf(e);
@@ -101,18 +126,23 @@ export async function afterEdit(event: unknown, root: string, signal?: AbortSign
   const cleared = watch.high>0 && d.high===0;
   // The counts come from running the game. When that fails, the check of the code still stands.
   const was = watch.load ?? 0;
-  const work: Count = await countAfter(root,session,name,was,signal).catch(()=>({high:was,failed:true as const}));
+  const apart = !!entry && enabled(), o = apart ? await owed(root,OWN,session) : {files:[],open:false};
+  const files = [...new Set([...o.files,name])];
+  const waiting = apart && !await request(entry,root,OWN,OTHER,"after",session).catch(()=>true) && !await settled(root,OWN,OTHER,session,GLANCE);
+  const work: Count = waiting ? {high:was,...(watch.unmeasured ? {failed:true as const} : {})} : await countAfter(root,session,files,was,signal).catch(()=>({high:was,failed:true as const}));
+  if (apart) await owe(root,OWN,session,{files:waiting ? files : [],open:waiting,...(o.told || waiting ? {told:true} : {})});
   const incomplete = (d.partial || d.changedScope) && !watch.partial;
   const {unmeasured, ...rest} = watch;
   await save(root,session,{...rest,told:keys.slice(0,30000),high:d.high,load:work.high,asked:watch.asked && !high && work.high<=was && d.high+work.high>0,...(d.partial || d.changedScope ? {partial:true} : {}),...(work.failed ? {unmeasured:true} : {})});
   const note = incomplete ? " Some files could not be compared, so this check is incomplete." : "";
-  const uncounted = work.failed && !unmeasured ? `The work of this edit could not be counted, because the simulated run failed.${was ? ` The ${was} high from before ${was===1 ? "stays" : "stay"} open.` : ""}` : undefined;
-  const said = work.text ?? uncounted, counted = said ? " "+said : "";
+  const uncounted = work.failed && !unmeasured ? lost(was) : undefined;
+  const soon = waiting && !o.told ? "The work of this edit is being counted in the background. The result comes after a later edit, or before you finish." : undefined;
+  const said = [o.text,work.text ?? uncounted ?? soon].filter(Boolean).join(" "), counted = said ? " "+said : "";
   if (worth.length) {
     const rules = [...new Set(worth.map(f=>f.rule))];
-    return `RoCore: this edit brought in ${worth.length} performance finding${worth.length===1?"":"s"}, ${high} high (${rules.slice(0,4).join(", ")}${rules.length>4?", ...":""}). rocore_guard with session "${session}" shows where.${note}${counted}`;
+    return `rocore: this edit brought in ${worth.length} performance finding${worth.length===1?"":"s"}, ${high} high (${rules.slice(0,4).join(", ")}${rules.length>4?", ...":""}). rocore_guard with session "${session}" shows where.${note}${counted}`;
   }
-  return cleared ? `RoCore: the new high-priority findings are gone.${note}${counted}` : said ? `RoCore: ${said}${note}` : undefined;
+  return cleared ? `rocore: the new high-priority findings are gone.${note}${counted}` : said ? `rocore: ${said}${note}` : undefined;
 }
 
 /** Files also change without an edit hook, for example with git. Ask only about what is there now. */
@@ -125,7 +155,7 @@ async function again(root: string, session: string, w: Watch, signal?: AbortSign
   }
   let failed = w.unmeasured;
   if (load) {
-    const c = await countAfter(root,session,"",load,signal).catch(()=>null);
+    const c = await countAfter(root,session,[],load,signal).catch(()=>null);
     if (c && !c.failed) { load = c.high; failed = undefined; }
   }
   const {unmeasured: _, ...rest} = w;
@@ -133,21 +163,28 @@ async function again(root: string, session: string, w: Watch, signal?: AbortSign
 }
 
 /** Claude is about to finish. Ask once about what is still open. */
-export async function beforeStop(event: unknown, root: string, signal?: AbortSignal) {
+export async function beforeStop(event: unknown, root: string, signal?: AbortSignal, apart=false) {
   const e = event as Event;
   if (!root || e?.hook_event_name!=="Stop" || e.stop_hook_active===true) return;
   const session = sessionOf(e);
+  const text = apart && enabled() ? await late(root,session,28_000,signal).catch(()=>undefined) : undefined;
   const stored = await load(root,session);
   if (!stored) return;
+  const o = apart && enabled() ? await owed(root,OWN,session) : undefined;
+  if (o?.text) await owe(root,OWN,session,{files:o.files,open:o.open,...(o.told ? {told:true} : {})});
+  // Only what got worse is worth another round.
+  const news = [...(text && /new: |\(\+|times as much|cut short|could not/.test(text) ? [`rocore: ${text}`] : []),
+    ...(o?.open ? ["The work of the last edit is still being counted. Call rocore_rehearse before you report that it is fast enough."] : [])];
   let watch = stored;
   if (watch.session===session && !watch.asked && (watch.high>0 || (watch.load ?? 0)>0)) watch = await again(root,session,watch,signal);
   const open = watch.session===session && (watch.high>0 || (watch.load ?? 0)>0) && !watch.asked;
-  if (!open && !watch.studio) { if (watch!==stored) await save(root,session,watch); return; }
+  if (!open && !watch.studio) { if (watch!==stored) await save(root,session,watch); return news.join(" ") || undefined; }
   const {studio, ...rest} = watch;
   await save(root,session,{...rest,asked:watch.asked || open});
   return [
+    ...news,
     ...(open && watch.load ? [`These edits made the game do much more work in the simulated run (${watch.load} high${watch.unmeasured ? ", counted before the last edit, which could not be counted" : ""}). Call rocore_rehearse, read the code it points to and fix what belongs to this task. If the work is intended, tell the creator what it costs.`] : []),
-    ...(open && watch.high ? [`RoCore still sees ${watch.high} high-priority performance finding${watch.high===1?"":"s"} that these edits brought in. Call rocore_guard with session "${session}" and read the code it points to. Fix what belongs to this task. If a finding is wrong or intended, tell the creator why.`] : []),
+    ...(open && watch.high ? [`rocore still sees ${watch.high} high-priority performance finding${watch.high===1?"":"s"} that these edits brought in. Call rocore_guard with session "${session}" and read the code it points to. Fix what belongs to this task. If a finding is wrong or intended, tell the creator why.`] : []),
     ...(studio ? ["Scripts with repeated work changed in Roblox Studio. Call rocore_scan with source studio and check the edited scripts. If Studio can't be reached, tell the creator that this check is missing."] : []),
   ].join(" ");
 }
@@ -156,6 +193,10 @@ export async function main() {
   const root = process.env.CLAUDE_PROJECT_DIR;
   if (!root || !path.isAbsolute(root) || process.env.ROCORE_GUARD==="off") return;
   const chunks: Buffer[] = [];
+  if (process.argv[2]==="--background") {
+    for await (const chunk of process.stdin) chunks.push(chunk);
+    return playApart(Buffer.concat(chunks).toString("utf8"),OWN,OTHER,(job,signal)=>countBefore(job.root,job.session,signal,job.world)).catch(()=>{});
+  }
   let size = 0;
   for await (const chunk of process.stdin) {
     size += chunk.length;
@@ -163,19 +204,19 @@ export async function main() {
   }
   if (size>4_000_000) return;
   const e = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Event;
-  const signal = AbortSignal.timeout(25000);
+  const signal = AbortSignal.timeout(e?.hook_event_name==="Stop" ? 40_000 : 25_000), entry = fileURLToPath(import.meta.url);
   // Neither the reference nor the reminder may ever stop an edit or an answer by failing.
-  if (e?.hook_event_name==="PreToolUse") { await beforeEdit(e,root,signal).catch(()=>{}); return; }
+  if (e?.hook_event_name==="PreToolUse") { await beforeEdit(e,root,signal,entry).catch(()=>{}); return; }
   if (e?.hook_event_name==="Stop") {
-    const reason = await beforeStop(e,root,signal).catch(()=>undefined);
+    const reason = await beforeStop(e,root,signal,true).catch(()=>undefined);
     if (reason) console.log(JSON.stringify({decision:"block",reason}));
     return;
   }
-  const message = await afterEdit(e,root,signal);
+  const message = await afterEdit(e,root,signal,entry);
   if (message) console.log(JSON.stringify({hookSpecificOutput:{hookEventName:"PostToolUse",additionalContext:message}}));
 }
 
 if (process.argv[1] && realpathSync(process.argv[1])===fileURLToPath(import.meta.url)) {
   const run = (await newest(process.env.CLAUDE_PROJECT_DIR ?? "","hook").catch(()=>null) as {main?: typeof main}|null)?.main ?? main;
-  run().catch(()=>console.log(JSON.stringify({hookSpecificOutput:{hookEventName:"PostToolUse",additionalContext:"RoCore could not check this edit. Use rocore_guard before reporting a pass."}})));
+  run().catch(e=>console.log(JSON.stringify({hookSpecificOutput:{hookEventName:"PostToolUse",additionalContext:e instanceof DamagedCheckpoint ? "rocore could not check this edit. "+e.message : "rocore could not check this edit. Use rocore_guard before reporting a pass."}})));
 }

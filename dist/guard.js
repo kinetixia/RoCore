@@ -13,6 +13,10 @@ export function key(f) {
     // file must still be reviewed, even if rule totals have stayed constant.
     return hash(JSON.stringify([f.file, f.rule, f.side, f.context.replace(/^\d+ /, ""), f.via?.replace(/:\d+$/, "")]));
 }
+/** The creator chose this checkpoint, so nothing replaces it silently. */
+export class DamagedCheckpoint extends Error {
+    constructor() { super("The accepted checkpoint .rocore/guard/accepted.json is damaged, so there is nothing to compare with. Review the project and accept it again with rocore_guard, or delete the file to compare with the start of each session."); }
+}
 /** A creator's accepted checkpoint, or the automatic one from before a session's first edit. */
 async function previous(root, name) {
     const auto = name !== "accepted.json";
@@ -25,7 +29,8 @@ async function previous(root, name) {
             return null;
         throw e;
     }
-    const r = await readJson(path.join(dir, name), limit);
+    const r = await readJson(path.join(dir, name), limit).catch(e => { if (e instanceof SyntaxError && !auto)
+        throw new DamagedCheckpoint(); throw e; });
     if (!r)
         return null;
     // The next session replaces an automatic reference that this version can't use.
@@ -72,7 +77,7 @@ export async function remember(root, session, except, signal) {
 }
 export async function guard(root, opts = {}, signal) {
     if (opts.session !== undefined && !isSession(opts.session))
-        throw new Error("A session is the 16-character code from a RoCore message.");
+        throw new Error("A session is the 16-character code from a rocore message.");
     let prior = opts.accept ? null : await previous(root, "accepted.json");
     let others = 0;
     if (!prior && !opts.accept && !opts.embedded && opts.source !== "studio")
@@ -121,7 +126,7 @@ export async function guard(root, opts = {}, signal) {
         prior ? `${touched.length} added or edited · ${complete ? deleted.length : "unknown"} deleted · ${absent ?? "unknown"} findings gone`
             : "No checkpoint. Review current findings before running guard --accept.",
         ...(prior?.at ? [`Compared with the project before Claude's first edit, saved automatically ${prior.at.slice(0, 16).replace("T", " ")} UTC.`] : []),
-        ...(prior?.at && others ? [`${others} other session${others === 1 ? " has its" : "s have their"} own reference from the last day. This is the newest. Pass the session from a RoCore message to choose.`] : []),
+        ...(prior?.at && others ? [`${others} other session${others === 1 ? " has its" : "s have their"} own reference from the last day. This is the newest. Pass the session from a rocore message to choose.`] : []),
         ...(changedScope ? ["Ignore rules, embedded coverage or the script source changed. Review scope before accepting."] : []),
         ...(added.length || !complete || review.frequencyNotes?.length ? [describe(decision, true)] : []),
         ...review.warnings.slice(0, 2),

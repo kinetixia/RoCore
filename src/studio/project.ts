@@ -1,4 +1,4 @@
-// The Studio side of one RoCore session. Decides where scripts come from and keeps
+// The Studio side of one rocore session. Decides where scripts come from and keeps
 // their text in this process only.
 import * as path from "node:path";
 import { VERSION, type Scan } from "../types.js";

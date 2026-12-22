@@ -1,20 +1,20 @@
-# RoCore guide
+# rocore guide
 
 [Install](updates.md) · [Run a scan](#run-a-scan) · [Guard a change](#guard-a-change) · [Measure in Studio](timing.md) · [Luau kit](kit.md)
 
 ## Choose a project
 
-RoCore reads scripts on disk. Open Claude Code at the root of your Roblox project. A Rojo project gives RoCore the mapping it needs to follow calls between files. For a saved place or model, use `--embedded` to include the scripts stored in it.
+rocore reads scripts on disk. Open Claude Code at the root of your Roblox project. A Rojo project gives rocore the mapping it needs to follow calls between files. For a saved place or model, use `--embedded` to include the scripts stored in it.
 
-[Install from the marketplace](updates.md#choose-a-launcher) or [download the current ZIP](https://github.com/kinetixia/RoCore/archive/refs/heads/main.zip). Use one installation method per session. Keep a standalone copy outside your game. With Node.js 20 or newer, the checked-in `dist/` is ready to use.
+[Install from the marketplace](updates.md#choose-a-launcher) or [download the current ZIP](https://github.com/kinetixia/rocore/archive/refs/heads/main.zip). Use one installation method per session. Keep a standalone copy outside your game. With Node.js 20 or newer, the checked-in `dist/` is ready to use.
 
 For a local copy, start Claude Code in the game directory using the path to the plugin.
 
 ```sh
-claude --plugin-dir "/absolute/path/to/RoCore"
+claude --plugin-dir "/absolute/path/to/rocore"
 ```
 
-On Windows, a typical command is `claude --plugin-dir "C:\Tools\RoCore"`. You can also add a local marketplace with `/plugin marketplace add /absolute/path/to/RoCore` and then `/plugin install rocore@rocore`. Restart Claude Code and check for `rocore` in `/mcp`.
+On Windows, a typical command is `claude --plugin-dir "C:\Tools\rocore"`. You can also add a local marketplace with `/plugin marketplace add /absolute/path/to/rocore` and then `/plugin install rocore@rocore`. Restart Claude Code and check for `rocore` in `/mcp`.
 
 ## Run a scan
 
@@ -67,7 +67,7 @@ Set `ROCORE_TOOLS=auto` before starting Claude Code for a smaller initial catalo
 
 ## Try it without Claude
 
-From the extracted RoCore directory, run the following to review the supplied sample and generate a self-contained HTML demo with **synthetic** timing data.
+From the extracted rocore directory, run the following to review the supplied sample and generate a self-contained HTML demo with **synthetic** timing data.
 
 ```sh
 node dist/cli.js scan --root examples/island
@@ -79,7 +79,7 @@ node scripts/lab-demo.mjs
 Open `bench/demo.html` or `bench/lab-demo.html` locally. For your own game, invoke the CLI from your project directory using the full path to `dist/cli.js`. Here `RC` is that path in a POSIX shell.
 
 ```sh
-RC=/absolute/path/to/RoCore/dist/cli.js
+RC=/absolute/path/to/rocore/dist/cli.js
 node "$RC" scan --report
 node "$RC" baseline before-radar
 # Make a scoped change, run the project tests, then compare.
@@ -92,7 +92,7 @@ The offline report at `.rocore/reports/latest.html` includes callback groups, lo
 - Default `--mode opus` shows nine findings with change guidance. `--mode sonnet` shows four compact entries. You can set `ROCORE_MODEL` to either name. These are output preferences. Model selection and billing remain with your client.
 - Use `--limit 1..50`, `--offset N` and `--domain cpu|memory|network|physics|render|storage|ui` to page through text. `--json` returns the full structured result. The gate and report always cover the scan scope.
 - `gate`, `guard` and `lab` exit 3 on HOLD, 0 on CLEAR and 1 on error. Other commands return 0 on successful execution even when the analysis says HOLD. Incomplete scans, incompatible recordings or missed timing limits hold the gate. Without a baseline it also checks all findings at or above the threshold. With a baseline it checks increases by file and rule. `high` is the default.
-- Counts survive line moves. A rename may appear as one removal and one addition. Equal counts in a file can hide a change of site. Review the diff and use the same scope on both runs. A baseline holds counts only and requires the same RoCore version.
+- Counts survive line moves. A rename may appear as one removal and one addition. Equal counts in a file can hide a change of site. Review the diff and use the same scope on both runs. A baseline holds counts only and requires the same rocore version.
 
 ## Count the work without Studio
 
@@ -104,7 +104,7 @@ node "$RC" rehearse --place Game.rbxl  # another place file
 node "$RC" rehearse --report           # with bars, in .rocore/reports/latest.html
 ```
 
-A simulated player joins, tries everything, stands still for 8 seconds while RoCore counts, waits 100 seconds, dies, leaves and comes back. The result lists the busiest callbacks and loops, and what stands out:
+A simulated player joins, tries everything, stands still for 8 seconds while rocore counts, waits 100 seconds, dies, leaves and comes back. The result lists the busiest callbacks and loops, and what stands out:
 
 | What | Medium from | High from |
 | --- | ---: | ---: |
@@ -119,7 +119,7 @@ A simulated player joins, tries everything, stands still for 8 seconds while RoC
 - **A unit** is one round of a loop or one function call, also inside the simulated Roblox. Units compare code with code. They are not milliseconds. The limits are rules of thumb and weren't measured on devices.
 - **Slow loops** show with their real pace, also when the wait comes from a setting. That covers loops that a 12 second recording in Studio can miss.
 - **A scan** uses the same run. A finding then says how often its line really ran.
-- **Around an edit** RoCore reports a change of at least 20% and 500 units per frame. A script that stopped with an error looks fast, so it isn't called an improvement.
+- **Around an edit** rocore reports a change of at least 20% and 500 units per frame. A script that stopped with an error looks fast, so it isn't called an improvement.
 - **Not counted** are rendering, physics, animation and the engine's own work. Time them in [Studio](timing.md).
 
 The code runs in the official Luau VM compiled to WebAssembly, without files, network or processes. Set `ROCORE_REHEARSAL=off` to turn it off.
@@ -141,13 +141,13 @@ The guard matches counts by file, rule, side, trigger and originating file, with
 
 ### Edits are checked by themselves
 
-In Claude Code, RoCore runs around Edit, Write and MultiEdit without any command. Before the first edit of a session it saves an automatic reference to `.rocore/guard/auto-<session>.json`. After an edit it reports findings that the reference doesn't have, each one once. When Claude is about to finish and a new high-priority finding is still open, RoCore asks once to look at it. The messages hold counts and rule names, never paths or code. `guard` then shows the locations and says which reference it used.
+In Claude Code, rocore runs around Edit, Write and MultiEdit without any command. Before the first edit of a session it saves an automatic reference to `.rocore/guard/auto-<session>.json`. After an edit it reports findings that the reference doesn't have, each one once. When Claude is about to finish and a new high-priority finding is still open, rocore asks once to look at it. The messages hold counts and rule names, never paths or code. `guard` then shows the locations and says which reference it used.
 
-- A checkpoint you accepted always comes first. RoCore never replaces it and saves no automatic reference next to it.
-- Every session has its own reference and its own counts. `guard --session CODE` compares with the session named in RoCore's message. Without it, the newest reference is used. Sessions still share the files on disk, so an edit from one can show up in the next check of the other. Files older than a week are removed.
-- When the simulated run fails, the edit isn't counted. RoCore says so and keeps the high warnings from before.
+- A checkpoint you accepted always comes first. rocore never replaces it and saves no automatic reference next to it.
+- Every session has its own reference and its own counts. `guard --session CODE` compares with the session named in rocore's message. Without it, the newest reference is used. Sessions still share the files on disk, so an edit from one can show up in the next check of the other. Files older than a week are removed.
+- When the simulated run fails, the edit isn't counted. rocore says so and keeps the high warnings from before.
 - A new session starts from the project as it is then. Findings you left in an earlier session become part of the reference.
-- Scripts edited directly in Studio are not read by the hook. If such an edit touches loops, frame events or remotes to all players, RoCore asks Claude to scan Studio before finishing.
+- Scripts edited directly in Studio are not read by the hook. If such an edit touches loops, frame events or remotes to all players, rocore asks Claude to scan Studio before finishing.
 - Edits from the shell or another editor are seen with the next edit made by Claude, or when you run a check.
 - `.lua` files outside Roblox projects are ignored, and nothing is created there.
 
@@ -185,7 +185,7 @@ node "$RC" tune src/client/Wake.client.luau --undo REVIEW_ID
 
 ## Coverage and limits
 
-RoCore checks 41 patterns across CPU, memory, networking, physics, rendering, storage and UI. `explain` lists every rule. It follows common frame signals, fast loops, named functions, direct module calls and simple Rojo paths. It can miss dynamic dispatch, wrapper libraries, aliases, timing hidden in helpers or metatables, interpolated expressions and complex Luau syntax. Unrelated methods sharing a Roblox API name may match. Static priority describes review order.
+rocore checks 41 patterns across CPU, memory, networking, physics, rendering, storage and UI. `explain` lists every rule. It follows common frame signals, fast loops, named functions, direct module calls and simple Rojo paths. It can miss dynamic dispatch, wrapper libraries, aliases, timing hidden in helpers or metatables, interpolated expressions and complex Luau syntax. Unrelated methods sharing a Roblox API name may match. Static priority describes review order.
 
 - Scans `.lua` and `.luau` files with common Rojo `.project.json` mappings. With no project file it assumes the standard `src/client`, `src/server`, `src/shared` template for linking. Side labels come from filename suffixes.
 - Reads selected properties of saved places and models, `.rbxl`, `.rbxm`, `.rbxlx` and `.rbxmx`. Counts explicit properties and enabled emitters or lights. Disabled effects, runtime changes and visibility matter. Embedded scripts are counted by default. Pass `--embedded` on scan, baseline, compare, gate or guard to inspect inline source. Locations such as `Place.rbxlx#LocalScript-2:17` refer to the script index and line inside its source. Embedded scripts are analyzed individually. Rojo cross-module linking applies to standalone files. Do not mix two exports of the same scripts in a baseline. Binary files have no lines, so their scene findings point at line 1. Files compressed with Zstandard need Node.js 22.15 or newer.
@@ -204,4 +204,4 @@ npm run demo
 
 `npm run test:luau` and `npm run bench:luau` require the standalone Luau CLI on PATH or in `LUAU_BIN`. Build TypeScript first if editing sources. The Luau harness runs the supplied kit, selected fixture code and probes against mock services. Benchmark scripts replace the JSON files in `bench/`. See [benchmarks](../BENCHMARKS.md) for the recorded setup.
 
-[Back to RoCore](../README.md)
+[Back to rocore](../README.md)

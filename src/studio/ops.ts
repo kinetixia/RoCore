@@ -48,7 +48,7 @@ async function detect(root: string, wanted?: string, signal?: AbortSignal): Prom
 }
 
 interface Playtest { runId: string; device: string; players: number; codeRevision?: string }
-/** The live run that PlayerMind has open in this project. Anything unexpected counts as none. */
+/** The live run that playermind has open in this project. Anything unexpected counts as none. */
 export async function activePlaytest(root: string): Promise<Playtest | null> {
   const base = await fs.realpath(root);
   const dir = path.join(base, ".playermind");
@@ -137,8 +137,8 @@ async function measure(root: string, side: "client" | "server", target: number, 
     await writeJsonAtomic(path.join(await folder(root, "playtests"), `${run.runId}-${side}.json`), { v: 1, runId: run.runId, side, capture: file, ...(got.revision ? { codeRevision: got.revision } : {}),
       measuredAt: at.toISOString(), conditions: { device, players }, summary: { rate, p50, p95, p99, worst, budget, hitches, overPct, count, seconds, within },
       ...(beat ? { rhythm: { periodMs: beat.periodMs, extraMs: beat.extraMs, hits: beat.hits, beats: beat.beats, ...(cause ? { file: cause.file, line: cause.line, every: cause.every } : {}) } } : {}) });
-    lines.push(`Added to PlayerMind run ${run.runId}.`);
-    if (run.codeRevision && got.revision && run.codeRevision !== got.revision) lines.push("Studio runs other code than this run started with. PlayerMind will not count the timing as evidence.");
+    lines.push(`Added to playermind run ${run.runId}.`);
+    if (run.codeRevision && got.revision && run.codeRevision !== got.revision) lines.push("Studio runs other code than this run started with. playermind will not count the timing as evidence.");
     if (side === "client" && run.device !== device) lines.push(`The run expects a ${run.device} client. This one is ${device}.`);
   }
   lines.push(within ? "Repeat at the busiest moment of the game before calling it smooth." : "Scan with source studio, then compare a second capture after one change.");

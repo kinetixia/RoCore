@@ -1,18 +1,28 @@
 # Changes
 
+## 0.13.0
+
+Update playermind to 0.24.0 at the same time. Both names are written in lower case from now on.
+
+- **Edits no longer wait for the whole rehearsal.** It runs in the background, and its result comes with the next edit or at the end. In a project with 600 scripts an edit took about 16 seconds longer with both plugins and now takes about 3.
+- A rehearsal that was cut short says so, also after an edit.
+- A damaged checkpoint file gives a clear message that says what to do.
+- The shared simulator is the one from playermind 0.24.0. It presses every button and gets further in heavy games. Work is still counted before anything is skipped.
+- Tested without Roblox Studio.
+
 ## 0.12.0
 
-Update PlayerMind to 0.23.0 at the same time.
+Update playermind to 0.23.0 at the same time.
 
 - New rule `growing-table`: a table that gets longer on every frame or in an endless loop and is never emptied.
 - The rehearsal counts properties and attributes that the server changes all the time, because every change is sent to every player.
 - **No question about a finding that is already gone.** Before Claude is asked at the end, the project is scanned again. A change that was undone outside the editor, for example with git, no longer counts.
-- The shared simulator is the one from PlayerMind 0.23.0. Its player gets further in a game, so more of its work is counted.
+- The shared simulator is the one from playermind 0.23.0. Its player gets further in a game, so more of its work is counted.
 - Tested without Roblox Studio.
 
 ## 0.11.0
 
-Update PlayerMind to 0.22.0 at the same time.
+Update playermind to 0.22.0 at the same time.
 
 - **Too many saves are counted.** More than 20 data store writes per minute for one player who stands still is reported, more than 40 as high.
 - New low hint `zone-check`: a zone is searched on every frame. It can show up as new against a saved baseline.
@@ -20,44 +30,44 @@ Update PlayerMind to 0.22.0 at the same time.
 - Scripts with `if a then b else c` as a value inside a call or a table are read to the end. Before, the scan could call their blocks unbalanced and leave them out.
 - The simulated player uses things again and again, so work and leaks that only appear while playing are counted.
 - A saved map next to a project one folder down is read with it. A long file path is no longer hidden as if it were a key.
-- The shared simulator is the one from PlayerMind 0.22.0.
+- The shared simulator is the one from playermind 0.22.0.
 
 ## 0.10.0
 
-Update PlayerMind to 0.21.0 at the same time.
+Update playermind to 0.21.0 at the same time.
 
-- **RoCore reads `.rbxl` and `.rbxm` in every scan.** Parts, shadows, lights, particles, transparent parts and invisible colliders are counted as in the XML formats, and `--embedded` reads the scripts inside. Such a file no longer makes a scan incomplete. In a folder with only a saved `.rbxl`, an open Studio place still comes first.
+- **rocore reads `.rbxl` and `.rbxm` in every scan.** Parts, shadows, lights, particles, transparent parts and invisible colliders are counted as in the XML formats, and `--embedded` reads the scripts inside. Such a file no longer makes a scan incomplete. In a folder with only a saved `.rbxl`, an open Studio place still comes first.
 - Binary files have no lines, so scene findings point at line 1. An older `.rbxm` that holds XML is read as XML. A damaged file is reported and the rest of the scan goes on.
 - **`/rocore:optimize` starts in hosted Claude Code sessions.** They refuse a skill that brings hooks of its own. The hooks are in `hooks/hooks.json` only, as before.
 - A hostile place file can no longer describe an endless tree.
-- The shared simulator is the one from PlayerMind 0.21.0.
+- The shared simulator is the one from playermind 0.21.0.
 - Rules are unchanged. Saved baselines and accepted checkpoints stay valid.
 
 ## 0.9.1
 
-Fixes for stability. Update PlayerMind to 0.20.1 at the same time.
+Fixes for stability. Update playermind to 0.20.1 at the same time.
 
 - **Every Claude session keeps its own files.** Two sessions in one project shared `watch.json`, `work.json` and the automatic reference `auto.json`, so one could erase the warnings of the other. Each has its own now. Files of sessions that ended more than a week ago are removed.
-- **A failed count is no longer a clean one.** When the simulated run gives no result, the earlier high warnings stay open, RoCore says that the last edit could not be counted, and the question at the end says so too. A script that broke, or a run that was cut short, doesn't clear a warning either.
-- `rocore_guard` takes a `session` and `guard` takes `--session CODE`, to see what one session brought in. The code is in RoCore's message. Without it the newest reference is used and named.
+- **A failed count is no longer a clean one.** When the simulated run gives no result, the earlier high warnings stay open, rocore says that the last edit could not be counted, and the question at the end says so too. A script that broke, or a run that was cut short, doesn't clear a warning either.
+- `rocore_guard` takes a `session` and `guard` takes `--session CODE`, to see what one session brought in. The code is in rocore's message. Without it the newest reference is used and named.
 - Saving a file is tried again when Windows briefly holds it, for example during a virus scan.
 - Rules are unchanged. Saved baselines and accepted checkpoints stay valid.
 
 ## 0.9.0
 
-- **RoCore counts how much work your code does, without Studio.** It runs the game's own Luau code in a simulated Roblox with one player and lists the busiest callbacks, regular spikes, repeated searches, busy remotes, steady streams of new instances and leaks. `/rocore:profile rehearse`, `rocore_rehearse` and `rocore rehearse` start it.
+- **rocore counts how much work your code does, without Studio.** It runs the game's own Luau code in a simulated Roblox with one player and lists the busiest callbacks, regular spikes, repeated searches, busy remotes, steady streams of new instances and leaks. `/rocore:profile rehearse`, `rocore_rehearse` and `rocore rehearse` start it.
 - Around every edit it compares with the start of the session, for example "client work per frame went from 1,290 to 2,978 units (+131%)", and names the line.
 - Loops are found with their real pace, also slow ones and those whose wait comes from a setting. In a test with 32 planted loops from 0.25 s to 20 s all were found. A Studio measurement uses this when it can't name the loop behind a spike.
 - A scan says how often a flagged line really ran.
 - Saved places are read directly: `.rbxl`, `.rbxlx`, `.rbxm` and `.rbxmx`.
-- With PlayerMind 0.20.0 both plugins share one run.
+- With playermind 0.20.0 both plugins share one run.
 - Game code runs in a sandbox without files, network or processes. `ROCORE_REHEARSAL=off` turns it off.
 - Rules are unchanged. Saved baselines and accepted checkpoints stay valid.
 - Units are counts, not milliseconds, and were not compared with Roblox Studio itself.
 
 ## 0.8.0
 
-- RoCore works without commands. It remembers the project before the first edit of a session, reports what each edit brings in and asks once about high-priority findings that are still open at the end. It reads local files only and stays out of projects that aren't Roblox. Before, this worked only while `/rocore:optimize` was active and listed old findings too.
+- rocore works without commands. It remembers the project before the first edit of a session, reports what each edit brings in and asks once about high-priority findings that are still open at the end. It reads local files only and stays out of projects that aren't Roblox. Before, this worked only while `/rocore:optimize` was active and listed old findings too.
 - `guard` compares with that automatic reference when you haven't accepted a checkpoint, and says so.
 - Fast loops are found by their stutter. In simulation the right 0.25 s loop is named first in 100% of recordings instead of 43–51%, a 0.5 s loop in 100% instead of 86–91%. Work handed to another thread and two loops at once are covered too. See docs/timing.md.
 - A recording that is too short for a slow loop in your code says so.
@@ -71,9 +81,9 @@ Fixes for stability. Update PlayerMind to 0.20.1 at the same time.
 - Find stutters that come back at a steady interval and name the loops in the code that wait that long, with the expensive work they reach. The match is by time only, so every result says how to confirm it.
 - Tell a real p95 change from noise. A comparison shows a 95% range, and the next step is another recording when one pair can't settle it.
 - The lab reports how likely its result is by luck. Fewer than 6 pairs can't prove a difference.
-- Read GPU time per frame on the client and Heartbeat work on the server. When the GPU sets the pace, RoCore stops suggesting script changes.
+- Read GPU time per frame on the client and Heartbeat work on the server. When the GPU sets the pace, rocore stops suggesting script changes.
 - Studio measurements take 12 seconds by default. Choose 5 to 30 with `seconds` or `--seconds`.
-- Pass the interval and its loop to PlayerMind 0.17.0 during a live run.
+- Pass the interval and its loop to playermind 0.17.0 during a live run.
 - Saved baselines and guard checkpoints stay valid.
 - Tested with simulated recordings, a simulated Studio and the official Luau runtime, not in Roblox Studio itself.
 
@@ -86,10 +96,10 @@ Fixes for stability. Update PlayerMind to 0.20.1 at the same time.
 
 ## 0.6.0
 
-- Added `/rocore:studio`, `rocore_studio` and CLI `studio`. RoCore finds the open Roblox Studio place for the project and shows which scripts differ from the folder.
+- Added `/rocore:studio`, `rocore_studio` and CLI `studio`. rocore finds the open Roblox Studio place for the project and shows which scripts differ from the folder.
 - Review a game without exporting scripts. Scan, baseline, compare, gate and guard accept Studio as the source. A folder without scripts uses it by itself. Script text is never written to disk.
 - Measure a running playtest in one step. The capture carries the device, player count, graphics quality, instance count and a hash of the running code.
-- Work with PlayerMind 0.15.0. Timing measured during its live run joins that run.
+- Work with playermind 0.15.0. Timing measured during its live run joins that run.
 - Baselines and guard checkpoints from 0.5.0 stay valid. They now depend on the rules instead of the release number.
 - Paired captures accept a 5% difference in instance count. Effects and streaming change it slightly between runs.
 - The Studio probe no longer names an old version, and the lab report shows comparability once.

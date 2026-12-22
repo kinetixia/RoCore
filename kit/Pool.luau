@@ -15,7 +15,7 @@ end
 local function discard(self, item)
     self.count = self.count - 1
     local ok, err = pcall(self.dispose, item)
-    if not ok then warn("RoCore disposal failed", err) end
+    if not ok then warn("rocore disposal failed", err) end
 end
 
 function Pool:acquire()
@@ -37,7 +37,7 @@ function Pool:release(item)
     local ok, err = pcall(self.reset, item)
     if not ok or self.closed then
         discard(self, item)
-        if not ok then warn("RoCore reset failed", err) end
+        if not ok then warn("rocore reset failed", err) end
         return false
     end
     self.free[#self.free + 1] = item

@@ -37,7 +37,7 @@ function FrameQueue:step(milliseconds, maxJobs)
         local ok, err = pcall(job)
         if not ok then
             errors = errors + 1
-            warn("RoCore job failed", err)
+            warn("rocore job failed", err)
         end
     end
     self.running = false

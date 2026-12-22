@@ -3,7 +3,7 @@ import { importData } from "./util/workspace.js";
 export function probe(side: string, seconds = 5) {
   if (!Number.isInteger(seconds) || seconds < 5 || seconds > 30) throw new Error("Choose 5 to 30 seconds.");
   if (side !== "client" && side !== "server") throw new Error("Choose client or server.");
-  return `-- RoCore | ${side} | read-only Studio playtest timing
+  return `-- rocore | ${side} | read-only Studio playtest timing
 local run = game:GetService("RunService")
 if not run:IsStudio() or not run:IsRunning() or not run:${side === "client" ? "IsClient" : "IsServer"}() then
   error("Run on a playing Studio ${side}")

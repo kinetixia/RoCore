@@ -19,7 +19,7 @@ export async function folder(root, dir, create = true) {
         if (create && part === ".rocore") {
             const file = path.join(current, ".gitignore");
             if (!(await exists(file)))
-                await fs.writeFile(file, "# RoCore local files\n*\n", { flag: "wx" }).catch(e => { if (e.code !== "EEXIST")
+                await fs.writeFile(file, "# rocore local files\n*\n", { flag: "wx" }).catch(e => { if (e.code !== "EEXIST")
                     throw e; });
         }
     }
