@@ -6,10 +6,14 @@ import { severity, domains, type Result } from "./types.js";
 import { type ProfileArgs, profile, profileText } from "./profile.js";
 import { saveReport } from "./util/workspace.js";
 import { render } from "./report.js";
+import { atText, enabled, measure, number, play } from "./rehearse.js";
+import { story } from "./sim/index.js";
 
 export interface Options extends ProfileArgs {
   embedded?: boolean; mode?: string; domain?: string; offset?: number; limit?: number; report?: boolean;
   source?: Source; save?: string; baseline?: string; severity?: string;
+  /** Also count what the code does in a simulated run. */
+  rehearse?: boolean;
 }
 export function explain(id?: string): Result {
   if (!id) return { text: Object.entries(rules).map(([k,g]) => `${k} · ${g.domain} · ${g.title}`).join("\n"), data: rules };
@@ -67,21 +71,37 @@ export async function review(root: string, opts: Options = {}, signal?: AbortSig
     "No measured priority for this decision. Check conditions, side, file, function, line and caller.");
   if (!offset) lines.push(describe(decision,mode === "sonnet"));
   const selected = visible.slice(offset, offset+limit);
+  // Reading shows where work can repeat. Running shows how much of it there is.
+  const run = opts.rehearse && enabled() && scripts ? await play(root,{seconds:15,...(studio ? {source:"studio"} : {})},signal).catch(()=>null) : null;
+  signal?.throwIfAborted();
+  const work = run ? measure(run) : undefined;
+  const counted = new Map<string,string>();
+  if (run && work) for (const [where,c] of work.calls) {
+    const i = where.lastIndexOf(":"), file = run.world.files.get(where.slice(0,i));
+    if (file) counted.set(file+where.slice(i),`${c.what} ran ${number(c.perSecond)} times per second${c.items>c.perSecond*2 ? ` over ${number(c.items)} instances` : ""} in the simulated run`);
+  }
+  if (work && !offset) {
+    const loads = work.loads.filter(l=>l.severity!=="low");
+    lines.push(`Simulated run · client ${number(work.client)} and server ${number(work.server)} units of work per frame${loads.length ? "" : " · nothing stands out"}. rocore_rehearse has the details.`);
+    for (const l of loads.slice(0,mode === "sonnet" ? 2 : 4)) lines.push(`- ${l.severity} · ${l.side} · ${atText(l.at)} · ${l.title}`);
+  }
   const explained = new Set<string>();
   for (const f of selected) {
     const g = rule(f.rule);
     lines.push(`- ${g.severity} ${f.rule} · ${f.file}:${f.line} · ${f.context}${f.potential ? " (potential, rate unknown)" : ""}${f.via ? " via " + f.via : ""}`);
+    const seen = counted.get(f.file+":"+f.line);
+    if (seen) lines.push("  " + seen);
     if (f.callers?.length) lines.push("  Also via " + f.callers.slice(0,3).map(c=>c.trigger + " · " + c.via).join(", "));
     if (mode === "opus" && !explained.has(f.rule) && (!decision.signals?.includes(f.rule) || offset > 0)) lines.push("  " + g.change);
     explained.add(f.rule);
   }
   if (offset+limit < visible.length) lines.push("Next offset " + (offset+limit) + " of " + visible.length);
   if (scenes.length) lines.push(`XML · ${scenes.reduce((n,s)=>n+s.parts,0)} parts. ${opts.embedded ? scanResult.embeddedRead + " embedded scripts examined, line numbers within each script." : "Use --embedded to inspect script sources."}`);
-  lines.push("Static hints require verification. Use explain for fixes. No game code executed.");
+  lines.push(`Static hints require verification. Use explain for fixes. ${work ? "Game code ran only in the simulator." : "No game code executed."}`);
   if (measured) lines.push(profileText(measured));
   signal?.throwIfAborted();
-  const report = opts.report ? await saveReport(root, render(scanResult, delta, measured, undefined, decision)) : undefined;
+  const report = opts.report ? await saveReport(root, render(scanResult, delta, measured, undefined, decision, run && work ? {work,story:story(run.raw)} : undefined)) : undefined;
   if (report) lines.push("Saved " + report);
   const gate = { decision: hold ? "HOLD" : "CLEAR", threshold: severity[cutoff], blocking, timingOver: over ?? null, regressionOver: measured?.regression?.exceeded ?? null };
-  return { text: lines.join("\n"), data: { ...scanResult, decision, counts, gate, delta, profile: measured, report, saved: opts.save }, hold };
+  return { text: lines.join("\n"), data: { ...scanResult, decision, counts, gate, delta, profile: measured, rehearsal: work ? {client:work.client,server:work.server,loads:work.loads} : undefined, report, saved: opts.save }, hold };
 }

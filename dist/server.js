@@ -9,6 +9,7 @@ import { probe } from "./profile.js";
 import { tune } from "./tune.js";
 import { kit, names } from "./kit.js";
 import { lab } from "./lab.js";
+import { rehearsal } from "./rehearse.js";
 import { guard } from "./guard.js";
 import { studio, actions } from "./studio/ops.js";
 import { sources } from "./studio/project.js";
@@ -38,7 +39,10 @@ export const tools = [
     tool("scan", "Rank Luau and scene work. Choose a next step from callbacks, optional baseline and timing evidence.", {
         embedded, source, baseline: str("Compare to a saved name"), domain: str("Filter", domains), mode: str("Detail", ["opus", "sonnet"]),
         offset: int(0, 100000), limit: int(1, 50), severity: str("Gate threshold", severity), ...profile,
-    }, [], false, (root, a, signal) => review(root, a, signal)),
+    }, [], false, (root, a, signal) => review(root, { ...a, rehearse: true }, signal)),
+    tool("rehearse", "Run the game's own code in a simulated Roblox with one player and count the work per frame, regular spikes, network traffic and leaks. Needs no Studio. Compare before and after an edit.", {
+        place: str("Rojo project or saved place file. Default: chosen by itself"), source: str("Folder, or the place read from Studio in this session", sources), fresh: { type: "boolean", description: "Run again although the code didn't change" }, report,
+    }, [], false, (root, a, signal) => rehearsal(root, a, signal)),
     tool("baseline", "Save a named complete scan under .rocore without overwriting.", {
         embedded, source, name: str("Short baseline name"),
     }, ["name"], false, (root, a, signal) => review(root, { save: String(a.name), embedded: a.embedded, source: a.source }, signal)),
@@ -66,7 +70,7 @@ const catalogs = {
 export function createCatalog(adaptive = false) {
     let group = "core";
     let pinned = false;
-    const switcher = tool("tools", "Select this session's tools. review adds baseline/explain, timing adds studio/profile/lab, code adds kit/tune. core restores scan and guard.", {
+    const switcher = tool("tools", "Select this session's tools. review adds baseline/explain, timing adds studio/profile/lab, code adds kit/tune. core restores scan, guard and rehearse.", {
         group: str("Active group", Object.keys(catalogs)),
     }, ["group"], false, (_, a) => {
         group = a.group;
@@ -83,7 +87,7 @@ export function createCatalog(adaptive = false) {
                 d.kit ? "code" : d.action === "inspect" ? "review" : "core";
         },
         list: () => adaptive ?
-            [switcher, ...tools.filter(t => ["rocore_scan", "rocore_guard"].includes(t.name) || catalogs[group].some(n => t.name === "rocore_" + n))] : tools,
+            [switcher, ...tools.filter(t => ["rocore_scan", "rocore_guard", "rocore_rehearse"].includes(t.name) || catalogs[group].some(n => t.name === "rocore_" + n))] : tools,
     };
 }
 function isObject(x) { return !!x && typeof x === "object" && !Array.isArray(x); }
@@ -120,7 +124,7 @@ export async function handle(request, root, signal, catalog = createCatalog()) {
         return ok({
             protocolVersion: versions.includes(String(params.protocolVersion)) ? params.protocolVersion : versions[0],
             serverInfo: { name: "rocore", version: VERSION }, capabilities: { tools: { listChanged: catalog.adaptive } },
-            instructions: (catalog.adaptive ? "Scans adapt tools. Use rocore_tools to pin review, timing, code or all. Core resumes automatic choice. " : "") + "Roblox performance. Start with rocore_scan. Static findings are review hints. Only timings measure intervals. Check the same scene after edits."
+            instructions: (catalog.adaptive ? "Scans adapt tools. Use rocore_tools to pin review, timing, code or all. Core resumes automatic choice. " : "") + "Roblox performance. Start with rocore_scan. Static findings are review hints. Only timings measure intervals. rocore_rehearse counts work without Studio. Check the same scene after edits."
         });
     if (method === "ping")
         return ok({});

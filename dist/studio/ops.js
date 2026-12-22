@@ -1,5 +1,6 @@
 // rocore_studio: name the open place and measure frame timing in a running playtest.
 import * as path from "node:path";
+import { atText, enabled, measure as countWork, number, play } from "../rehearse.js";
 import { promises as fs } from "node:fs";
 import { probe, parseCapture, profile, profileText } from "../profile.js";
 import { folder, label } from "../util/workspace.js";
@@ -132,6 +133,14 @@ async function measure(root, side, target, length, wanted, signal) {
         const slow = scan?.review.timers?.filter(t => t.work.length && t.every * 4.3 > length && t.every * 4.3 <= 30) ?? [];
         if (slow.length)
             lines.push(`${slow.length === 1 ? "A loop waits" : slow.length + " loops wait"} too long to show a beat in ${length} s, such as ${timerText(slow[0])}. Record again with seconds: 30 before ruling it out.`);
+    }
+    // Running the code shows the real pace of a loop, also when its wait comes from a setting.
+    if (!cause && (beat || hitches) && enabled()) {
+        const counted = await play(root, { seconds: 15 }, signal).then(r => r && countWork(r), () => null);
+        signal?.throwIfAborted();
+        const loops = counted?.callbacks.filter(c => c.side === side && c.every && c.most >= 5000 && (!beat || Math.abs(c.every * 1000 - beat.periodMs) <= .1 * beat.periodMs)).sort((a, b) => b.most - a.most) ?? [];
+        if (loops.length)
+            lines.push(beat ? "Loops that kept that pace in a simulated run of the code" : "Loops that do a lot at once in a simulated run of the code", ...loops.slice(0, 3).map(c => `- ${atText(c.at)} · about every ${Number(c.every.toFixed(1))} s, up to ${number(c.most)} units of work at once`));
     }
     if (run) {
         await writeJsonAtomic(path.join(await folder(root, "playtests"), `${run.runId}-${side}.json`), { v: 1, runId: run.runId, side, capture: file, ...(got.revision ? { codeRevision: got.revision } : {}),

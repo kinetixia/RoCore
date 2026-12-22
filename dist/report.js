@@ -117,7 +117,17 @@ function runTable(l) {
   <p>Comparability · ${l.comparability} · chance without a real change ${Number((100 * l.chance).toFixed(1))}%${l.rows.length < 6 ? " · 6 pairs needed to tell" : ""}</p>
   ${rows.join("")}<p>Each pair has the same weight. Check route, device, graphics and player count separately. A short memory change cannot establish a leak.</p></section>`;
 }
-export function render(scan, delta, profile, lab, decision) {
+function work({ work: w, story }) {
+    const shown = w.callbacks.filter(c => c.perFrame >= 1).slice(0, 14), top = Math.max(1, ...shown.map(c => c.perFrame));
+    const n = (v) => v.toLocaleString("en-US", { maximumFractionDigits: v < 10 ? 1 : 0 });
+    const where = (p) => esc(p.file + ":" + p.line);
+    return `<section><h2>Counted in a simulated run <span>No Studio needed</span></h2><p>${esc(story)}</p>
+<div class="numbers">${stat("Client", n(w.client), "units per frame")}${stat("Server", n(w.server), "units per frame")}${stat("Stands out", w.loads.length, "see below")}${stat("Busy places", shown.length, "while a player stands still")}</div>
+${w.loads.slice(0, 40).map(l => `<article><h3>${esc(l.title)} <b class="${l.severity}">${l.severity}</b></h3><code>${where(l.at)} · ${l.side}</code><p>${esc(l.fix)}</p></article>`).join("")}
+${shown.length ? `<h2>Where the work goes <span>units per frame</span></h2>${shown.map(c => `<div class="load"><code>${where(c.at)}</code><i class="${c.side}" style="width:${Math.max(.5, 100 * c.perFrame / top).toFixed(1)}%"></i><small>${n(c.perFrame)} · ${c.side} · ${esc(c.what)}${c.every ? ` about every ${c.every.toFixed(1)} s, up to ${n(c.most)} at once` : ""}</small></div>`).join("")}` : ""}
+<p>A unit is one round of a loop or one function call. Units compare code with code. They are not milliseconds, and rendering, physics and the engine's own work are not in them.</p></section>`;
+}
+export function render(scan, delta, profile, lab, decision, rehearsed) {
     const digest = createHash("sha256").update(script).digest("base64");
     return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${digest}'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
@@ -132,11 +142,11 @@ section{margin-bottom:42px}article,aside,.stat,details{background:#11222e;border
 .stat strong{font-size:clamp(22px,3vw,35px);letter-spacing:-.025em}label,b{text-transform:uppercase;letter-spacing:.08em;font-size:.73rem}
 input,select,button{background:#132431;color:#fff;border:1px solid #37505f;border-radius:8px;font:inherit;padding:10px 12px}input{flex:1;min-width:0}button{background:#6ce9bb;color:#07281f;border:none;font-weight:700;cursor:pointer}
 .filters{margin:20px 0;flex-wrap:wrap}details{margin:8px 0;overflow-wrap:anywhere}summary{cursor:pointer;padding:16px;list-style:none}summary:hover{background:#183142;border-radius:12px}summary::-webkit-details-marker{display:none}summary div{flex:1;font-weight:640}summary b{width:75px}code{display:block;margin-top:4px;font-family:ui-monospace,monospace}
-.high{color:#ff9475}.medium{color:#f3ce78}.low{color:#8fbaff}.body{padding:12px 24px 24px;border-top:1px solid #2a4352}details[open] summary span{color:#6ce9bb}.trace{width:100%;height:175px;background:repeating-linear-gradient(#192f3b 0 1px,#0b1821 1px 25%);margin-top:20px;border-radius:6px}footer{border-top:1px solid #28404a;padding:20px 0}button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #6ce9bb;outline-offset:3px}
+.high{color:#ff9475}.medium{color:#f3ce78}.low{color:#8fbaff}.body{padding:12px 24px 24px;border-top:1px solid #2a4352}details[open] summary span{color:#6ce9bb}.load{margin:14px 0}.load i{display:block;height:12px;border-radius:3px;margin:5px 0;background:#6ce9bb}.load i.server{background:#8fbaff}.trace{width:100%;height:175px;background:repeating-linear-gradient(#192f3b 0 1px,#0b1821 1px 25%);margin-top:20px;border-radius:6px}footer{border-top:1px solid #28404a;padding:20px 0}button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #6ce9bb;outline-offset:3px}
 @media(max-width:700px){.numbers{grid-template-columns:1fr 1fr}.stat{padding:12px}summary{display:grid;grid-template-columns:1fr auto}summary div{grid-column:1/-1;grid-row:2}.filters input{flex-basis:100%}select{flex:1;min-width:0}h3{display:block}h3 span{display:block}}
 </style></head><body><main><nav><strong><i></i>RoCore</strong><span>LOCAL REPORT &nbsp; / &nbsp; v${VERSION}</span></nav>
-<h1>${lab ? "Playtest comparison" : scan ? "Performance review" : "Frame timing"}</h1>
-${lab ? runTable(lab) : ""}${profile ? timing(profile) : ""}${decision ? `<section><h2>Next step · ${esc(decision.action)}</h2><code>${esc(decision.at ?? "")}</code><p>${esc(decision.reason)}</p><p>${esc(decision.next)}</p><p>Check · ${esc(decision.verify)}</p></section>` : ""}${scan ? findings(scan, delta) : ""}
+<h1>${lab ? "Playtest comparison" : scan ? "Performance review" : rehearsed && !profile ? "Rehearsal" : "Frame timing"}</h1>
+${lab ? runTable(lab) : ""}${profile ? timing(profile) : ""}${decision ? `<section><h2>Next step · ${esc(decision.action)}</h2><code>${esc(decision.at ?? "")}</code><p>${esc(decision.reason)}</p><p>${esc(decision.next)}</p><p>Check · ${esc(decision.verify)}</p></section>` : ""}${rehearsed ? work(rehearsed) : ""}${scan ? findings(scan, delta) : ""}
 <footer>RoCore · Kinetixia &nbsp; / &nbsp; Offline report · No game scripts or raw recordings embedded.</footer>
 </main><script>${script}</script></body></html>`;
 }

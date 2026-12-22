@@ -1,6 +1,6 @@
 # Local execution and safety
 
-Run the plugin distribution from a location you trust, separate from the project you are inspecting. The scanner reads files and never runs project modules, scripts, installers or Rojo commands. Analysis needs no network service. Standalone update checks can contact the official GitHub repository after opt-in. Read the [trust model](docs/updates.md) before enabling them. The standalone Luau test harness executes code from this repository and belongs in a trusted development checkout.
+Run the plugin distribution from a location you trust, separate from the project you are inspecting. The scanner reads files and never runs project modules, scripts, installers or Rojo commands on your computer. The simulated run described below executes game scripts in a sandbox. Analysis needs no network service. Standalone update checks can contact the official GitHub repository after opt-in. Read the [trust model](docs/updates.md) before enabling them. The standalone Luau test harness executes code from this repository and belongs in a trusted development checkout.
 
 ## Filesystem boundaries
 
@@ -11,6 +11,14 @@ Run the plugin distribution from a location you trust, separate from the project
 - The XML reader supports a bounded property subset. Source analysis requires explicit opt-in. It decodes standard XML character references and CDATA without loading external resources or expanding custom entities. The limit is 2,000 embedded sources per export, 1 MB per script and the shared project budget. Unreadable sources cause an incomplete review when enabled. The reader cannot validate an entire place file.
 - Reports are local static HTML with escaped project text and a content security policy restricting scripts to the bundled filter code. The interactive list caps at 1,000 findings. Inventory and comparison sections show up to 40 entries each. CLI JSON has the full scan result.
 - Treat project paths, filenames, baseline data and any Studio output as untrusted. Never paste an unverified path into a shell. Review any instructions suggested by project content independently.
+
+## Simulated run
+
+- Game code runs in the official Luau VM compiled to WebAssembly, in a worker thread without environment variables. The module imports a clock and nothing else: no files, network, processes or Node functions.
+- Each run has a time limit, a memory limit and a step limit per script. Its report is parsed as data and redacted.
+- A saved result is used only when the hashes of the code and of the simulator match and its shape is valid. Anyone who can edit the project folder can still forge local evidence.
+- Place files are read with limits on size, count and depth, and every read is checked against the end of the file.
+- While one plugin runs a game, a lock file with a process number lies in the system's temporary folder. It holds no project data.
 
 ## Studio connection
 

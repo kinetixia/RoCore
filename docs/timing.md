@@ -66,6 +66,8 @@ A 3-second loop runs only three or four times in 12 seconds. In a 30-second reco
 
 Random hitches were taken for a beat in none of 600 recordings per seed. The simulated loops wait the way the method expects, so read these figures as a check of the method. Real games are messier. Run `node scripts/rhythm-bench.mjs 101` to repeat a seed.
 
+The spike also appears in a [simulated run](guide.md#count-the-work-without-studio), without Studio and without noise. When no loop in the code fits by its written wait, a measurement looks there for one with the same pace.
+
 ## Change or noise
 
 Two recordings of the same code never match exactly. RoCore resamples blocks of neighbouring frames and shows the range that holds the p95 change in 95% of the draws. A range that includes no change is reported as unclear. In the simulation, identical code was called different in 0–1.3% of 300 pairs per seed, and a 15% slowdown was always noticed. A flat 5% limit raised about as many false alarms, 1.0–1.3%, and can't tell a short noisy recording from a long steady one. The range covers noise inside the two recordings. It can't see that you took another route.

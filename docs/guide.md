@@ -94,6 +94,35 @@ The offline report at `.rocore/reports/latest.html` includes callback groups, lo
 - `gate`, `guard` and `lab` exit 3 on HOLD, 0 on CLEAR and 1 on error. Other commands return 0 on successful execution even when the analysis says HOLD. Incomplete scans, incompatible recordings or missed timing limits hold the gate. Without a baseline it also checks all findings at or above the threshold. With a baseline it checks increases by file and rule. `high` is the default.
 - Counts survive line moves. A rename may appear as one removal and one addition. Equal counts in a file can hide a change of site. Review the diff and use the same scope on both runs. A baseline holds counts only and requires the same RoCore version.
 
+## Count the work without Studio
+
+`/rocore:profile rehearse` runs your game's own Luau code in a simulated Roblox and counts what it does.
+
+```sh
+node "$RC" rehearse                    # the Rojo project or saved place in this folder
+node "$RC" rehearse --place Game.rbxl  # another place file
+node "$RC" rehearse --report           # with bars, in .rocore/reports/latest.html
+```
+
+A simulated player joins, tries everything, stands still for 8 seconds while RoCore counts, waits 100 seconds, dies, leaves and comes back. The result lists the busiest callbacks and loops, and what stands out:
+
+| What | Medium from | High from |
+| --- | ---: | ---: |
+| Work in every frame | 5,000 units | 30,000 units |
+| Work that comes in regular spikes | 20,000 units at once | 150,000 units at once |
+| Searches such as GetDescendants | 6,000 instances per second | 60,000 |
+| New instances while the player stands still | 5 per second | 60 |
+| Messages of one remote | 20 per second or 5 kB | 60 per second or 50 kB |
+| Connections, loops and instances that stay behind after a life or a visit | any | |
+
+- **A unit** is one round of a loop or one function call, also inside the simulated Roblox. Units compare code with code. They are not milliseconds. The limits are rules of thumb and weren't measured on devices.
+- **Slow loops** show with their real pace, also when the wait comes from a setting. That covers loops that a 12 second recording in Studio can miss.
+- **A scan** uses the same run. A finding then says how often its line really ran.
+- **Around an edit** RoCore reports a change of at least 20% and 500 units per frame. A script that stopped with an error looks fast, so it isn't called an improvement.
+- **Not counted** are rendering, physics, animation and the engine's own work. Time them in [Studio](timing.md).
+
+The code runs in the official Luau VM compiled to WebAssembly, without files, network or processes. Set `ROCORE_REHEARSAL=off` to turn it off.
+
 ## Guard a change
 
 ```sh
@@ -158,7 +187,7 @@ RoCore checks 39 patterns across CPU, memory, networking, physics, rendering, st
 - Scans `.lua` and `.luau` files with common Rojo `.project.json` mappings. With no project file it assumes the standard `src/client`, `src/server`, `src/shared` template for linking. Side labels come from filename suffixes.
 - Reads selected properties of `.rbxlx` and `.rbxmx` XML. Counts explicit properties and enabled emitters or lights. Disabled effects, runtime changes and visibility matter. Embedded scripts are counted by default. Pass `--embedded` on scan, baseline, compare, gate or guard to inspect inline source. Locations such as `Place.rbxlx#LocalScript-2:17` refer to the script index and line inside its source. Embedded scripts are analyzed individually. Rojo cross-module linking applies to standalone files. Do not mix two exports of the same scripts in a baseline. Binary `.rbxl` and `.rbxm` inputs make the scan incomplete.
 - Respects common nested `.gitignore` patterns and a root `.rocoreignore`. Skips test directories, specs, dependencies, sensitive paths, symbolic links and plugin state. Excluded files are outside the review scope. See [security and limits](../SECURITY.md).
-- Uses in-process parsing reuse with a fresh content digest each scan. A separate CLI invocation starts with an empty cache. No game code runs during analysis.
+- Uses in-process parsing reuse with a fresh content digest each scan. A separate CLI invocation starts with an empty cache. Reading never runs game code. The simulated run does, in a sandbox.
 
 ## Develop locally
 

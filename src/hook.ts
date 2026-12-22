@@ -1,6 +1,7 @@
 // Runs by itself around edits. It remembers the project before the first edit, reports
 // performance findings an edit brought in and asks for a look at them before Claude finishes.
-// It never edits code, never opens Studio and never prints project text.
+// It never edits code, never opens Studio and never prints project text. Game code runs only in
+// the simulator, which has no files and no network.
 import * as path from "node:path";
 import { existsSync, realpathSync, promises as fs } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -8,6 +9,7 @@ import { guard, key, remember } from "./guard.js";
 import { isInside, readFileNoFollow, readJson, writeJsonAtomic } from "./util/fsSafe.js";
 import { folder, hash } from "./util/workspace.js";
 import { rule } from "./rules.js";
+import { countAfter, countBefore } from "./work.js";
 import { scriptFile } from "./scan/index.js";
 import { newest } from "./updates/manager.js";
 import type { Finding } from "./types.js";
@@ -18,6 +20,8 @@ interface Watch {
   /** Findings already reported and still there. */
   told: string[];
   high: number;
+  /** High loads counted in the simulated run. */
+  load?: number;
   /** Claude was asked to look at the open high findings. */
   asked: boolean;
   /** Scripts with repeated work changed in Studio and nobody checked them. */
@@ -31,7 +35,7 @@ const sessionOf = (e: Event) => hash(typeof e.session_id === "string" ? e.sessio
 async function load(root: string): Promise<Watch|null> {
   try {
     const w = await readJson<Watch>(path.join(await folder(root,"guard",false),"watch.json"),4_000_000);
-    return w && typeof w.session==="string" && Array.isArray(w.told) && Number.isSafeInteger(w.high) && typeof w.asked==="boolean" ? w : null;
+    return w && typeof w.session==="string" && Array.isArray(w.told) && Number.isSafeInteger(w.high) && (w.load===undefined || Number.isSafeInteger(w.load)) && typeof w.asked==="boolean" ? w : null;
   } catch { return null; }
 }
 const save = async (root: string, w: Watch) => writeJsonAtomic(path.join(await folder(root,"guard"),"watch.json"),w,false);
@@ -65,6 +69,7 @@ export async function beforeEdit(event: unknown, root: string, signal?: AbortSig
   if ((await load(root))?.session===session) return;
   await remember(root,undefined,signal);
   await save(root,fresh(session));
+  await countBefore(root,session,signal);
 }
 
 export async function afterEdit(event: unknown, root: string, signal?: AbortSignal) {
@@ -91,14 +96,17 @@ export async function afterEdit(event: unknown, root: string, signal?: AbortSign
   const high = news.filter(f=>rule(f.rule).severity==="high").length;
   const worth = news.filter(f=>rule(f.rule).severity!=="low");
   const cleared = watch.high>0 && d.high===0;
+  // The counts come from running the game. When that fails, the check of the code still stands.
+  const work = await countAfter(root,session,name,signal).catch(()=>({text:undefined,high:watch!.load ?? 0}));
   const incomplete = (d.partial || d.changedScope) && !watch.partial;
-  await save(root,{...watch,told:keys.slice(0,30000),high:d.high,asked:watch.asked && !high && d.high>0,...(d.partial || d.changedScope ? {partial:true} : {})});
+  await save(root,{...watch,told:keys.slice(0,30000),high:d.high,load:work.high,asked:watch.asked && !high && work.high<=(watch.load ?? 0) && d.high+work.high>0,...(d.partial || d.changedScope ? {partial:true} : {})});
   const note = incomplete ? " Some files could not be compared, so this check is incomplete." : "";
+  const counted = work.text ? " "+work.text : "";
   if (worth.length) {
     const rules = [...new Set(worth.map(f=>f.rule))];
-    return `RoCore: this edit brought in ${worth.length} performance finding${worth.length===1?"":"s"}, ${high} high (${rules.slice(0,4).join(", ")}${rules.length>4?", ...":""}). rocore_guard shows where.${note}`;
+    return `RoCore: this edit brought in ${worth.length} performance finding${worth.length===1?"":"s"}, ${high} high (${rules.slice(0,4).join(", ")}${rules.length>4?", ...":""}). rocore_guard shows where.${note}${counted}`;
   }
-  return cleared ? `RoCore: the new high-priority findings are gone.${note}` : undefined;
+  return cleared ? `RoCore: the new high-priority findings are gone.${note}${counted}` : work.text ? `RoCore: ${work.text}${note}` : undefined;
 }
 
 /** Claude is about to finish. Ask once about what is still open. */
@@ -107,12 +115,13 @@ export async function beforeStop(event: unknown, root: string) {
   if (!root || e?.hook_event_name!=="Stop" || e.stop_hook_active===true) return;
   const watch = await load(root);
   if (!watch) return;
-  const open = watch.session===sessionOf(e) && watch.high>0 && !watch.asked;
+  const open = watch.session===sessionOf(e) && (watch.high>0 || (watch.load ?? 0)>0) && !watch.asked;
   if (!open && !watch.studio) return;
   const {studio, ...rest} = watch;
   await save(root,{...rest,asked:watch.asked || open});
   return [
-    ...(open ? [`RoCore still sees ${watch.high} high-priority performance finding${watch.high===1?"":"s"} that these edits brought in. Call rocore_guard and read the code it points to. Fix what belongs to this task. If a finding is wrong or intended, tell the creator why.`] : []),
+    ...(open && watch.load ? [`These edits made the game do much more work in the simulated run (${watch.load} high). Call rocore_rehearse, read the code it points to and fix what belongs to this task. If the work is intended, tell the creator what it costs.`] : []),
+    ...(open && watch.high ? [`RoCore still sees ${watch.high} high-priority performance finding${watch.high===1?"":"s"} that these edits brought in. Call rocore_guard and read the code it points to. Fix what belongs to this task. If a finding is wrong or intended, tell the creator why.`] : []),
     ...(studio ? ["Scripts with repeated work changed in Roblox Studio. Call rocore_scan with source studio and check the edited scripts. If Studio can't be reached, tell the creator that this check is missing."] : []),
   ].join(" ");
 }

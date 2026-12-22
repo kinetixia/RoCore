@@ -38,7 +38,7 @@ test("MCP initialize, tool schema, invalid messages and docs",async ()=>{
   assert.equal(init.result.protocolVersion,"2025-03-26");
   assert.equal(init.result.serverInfo.version,VERSION);
   const list=(await handle(rpc(2,"tools/list"),".")).result.tools;
-  assert.equal(list.length,9);
+  assert.equal(list.length,10);
   for (const t of list) {
     assert.ok(t.name.startsWith("rocore_") && t.description && !t.run);
     assert.equal(t.inputSchema.additionalProperties,false);
@@ -137,11 +137,11 @@ test("adaptive catalog is per server, changes once, validates choices and retire
   const result=id=>lines.find(x=>x.id===id).result;
   const list=id=>result(id).tools.map(t=>t.name);
   assert.equal(result(1).capabilities.tools.listChanged,true);
-  assert.equal(list(2).length,3);
+  assert.deepEqual(list(2),["rocore_tools","rocore_guard","rocore_scan","rocore_rehearse"]);
   assert.ok(list(4).includes("rocore_profile") && list(4).includes("rocore_lab"));
   assert.ok(result(6).isError);
   assert.ok(list(8).includes("rocore_tune") && !list(8).includes("rocore_profile"));
   assert.deepEqual(list(10),list(2));
   assert.equal(lines.filter(m=>m.method==="notifications/tools/list_changed").length,3);
-  assert.equal(invoke([rpc(1,"tools/list")])[0].result.tools.length,3);
+  assert.equal(invoke([rpc(1,"tools/list")])[0].result.tools.length,4);
 });

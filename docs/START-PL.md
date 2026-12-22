@@ -66,7 +66,8 @@ Nie musisz znać żadnych poleceń. Poproś Claude o zmianę w grze, a RoCore po
 
 1. Przed pierwszą edycją w sesji zapamiętuje, które wolne miejsca były w kodzie już wcześniej.
 2. Po każdej edycji zgłasza tylko to, co ta edycja dodała. Gdy nie ma nic nowego, milczy.
-3. Jeśli przy końcu pracy zostaje nowy problem o wysokim priorytecie, raz prosi Claude, żeby go sprawdził.
+3. Uruchamia też kod gry w [symulowanym Robloksie](guide.md#count-the-work-without-studio), bez Studio, i porównuje pracę na klatkę, regularne przycięcia, ruch sieciowy i wycieki z początkiem sesji.
+4. Jeśli przy końcu pracy zostaje nowy problem o wysokim priorytecie, raz prosi Claude, żeby go sprawdził.
 
 Czyta przy tym tylko pliki na dysku i nie zmienia kodu. Wyłączysz to przez `ROCORE_GUARD=off`.
 
@@ -76,6 +77,7 @@ Przydają się tylko wtedy, gdy chcesz mieć pewność.
 
 - `/rocore:optimize` mówi, od czego zacząć, gdy gra się zacina.
 - `/rocore:scan` znajduje to, co się powtarza, i to, co dodały edycje.
+- `/rocore:profile rehearse` pokazuje najbardziej zajęty kod, bez Studio.
 - `/rocore:profile` mierzy, czy gra działa szybciej niż przedtem.
 - `/rocore:kit` daje gotowe moduły, na przykład pulę obiektów.
 
@@ -111,7 +113,7 @@ Do sprawdzenia skryptów osadzonych w plikach `.rbxlx` i `.rbxmx` użyj `scan --
 
 <p><a href="https://github.com/kinetixia/PlayerMind/blob/main/docs/START-PL.md"><img src="images/together.webp" width="100%" alt="Klockowy gracz idzie z różowej płyty z literami PM na żółtą z literami RO, gdzie jeden słupek klatki jest dużo wyższy od reszty"></a></p>
 
-PlayerMind przechodzi w Studio wybraną ścieżkę gracza. RoCore sam znajduje ten test i dopisuje do niego pomiar płynności, więc widać, przy którym kroku gra zwalnia. Połączenie ze Studio było na razie sprawdzane tylko na symulacji.
+PlayerMind przechodzi w Studio wybraną ścieżkę gracza. RoCore sam znajduje ten test i dopisuje do niego pomiar płynności, więc widać, przy którym kroku gra zwalnia. Bez Studio obie wtyczki korzystają z jednego symulowanego przebiegu po każdej edycji: PlayerMind mówi, co się zepsuło, a RoCore, co zaczęło bardziej obciążać grę. Połączenie ze Studio było na razie sprawdzane tylko na symulacji.
 
 **[Otwórz PlayerMind](https://github.com/kinetixia/PlayerMind/blob/main/docs/START-PL.md)** · [Scenariusze testów w Studio](https://github.com/kinetixia/PlayerMind/blob/main/docs/STUDIO-TESTS-PL.md)
 

@@ -1,5 +1,17 @@
 # Changes
 
+## 0.9.0
+
+- **RoCore counts how much work your code does, without Studio.** It runs the game's own Luau code in a simulated Roblox with one player and lists the busiest callbacks, regular spikes, repeated searches, busy remotes, steady streams of new instances and leaks. `/rocore:profile rehearse`, `rocore_rehearse` and `rocore rehearse` start it.
+- Around every edit it compares with the start of the session, for example "client work per frame went from 1,290 to 2,978 units (+131%)", and names the line.
+- Loops are found with their real pace, also slow ones and those whose wait comes from a setting. In a test with 32 planted loops from 0.25 s to 20 s all were found. A Studio measurement uses this when it can't name the loop behind a spike.
+- A scan says how often a flagged line really ran.
+- Saved places are read directly: `.rbxl`, `.rbxlx`, `.rbxm` and `.rbxmx`.
+- With PlayerMind 0.20.0 both plugins share one run.
+- Game code runs in a sandbox without files, network or processes. `ROCORE_REHEARSAL=off` turns it off.
+- Rules are unchanged. Saved baselines and accepted checkpoints stay valid.
+- Units are counts, not milliseconds, and were not compared with Roblox Studio itself.
+
 ## 0.8.0
 
 - RoCore works without commands. It remembers the project before the first edit of a session, reports what each edit brings in and asks once about high-priority findings that are still open at the end. It reads local files only and stays out of projects that aren't Roblox. Before, this worked only while `/rocore:optimize` was active and listed old findings too.

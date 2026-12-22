@@ -1,5 +1,17 @@
 # Local benchmarks
 
+## 0.9.0 loops found by running the code
+
+Measured on 22 December 2026, Node 22, 4 cores. A heavy loop is planted into a small game with other work. Its wait comes from a setting in another module, so the number isn't next to the loop. Two shapes, on the server and on the client. Repeat with `npm run build && node scripts/rehearse-bench.mjs`.
+
+| Loop runs every | Found | Pace off by at most |
+|---|---:|---:|
+| 0.25, 0.5, 1, 2, 3, 5, 10 and 20 s | 32 of 32 | under 0.1% |
+
+No other place in these games was reported. For comparison, a 12 second Studio recording in simulation names the right 3 s loop in 73 to 88% of cases (see docs/timing.md).
+
+The run is a simulation without other load, which makes this easier than real life. It finds loops in Luau code only. How long a unit takes on a phone was not measured.
+
 ## 0.5.0 typed signals, waits and profile matching
 
 [Raw samples and inputs](bench/local-050.json) · [Shared Luau cases](test/luau-corpus.json) · [Studio validation procedure](docs/validation.md)

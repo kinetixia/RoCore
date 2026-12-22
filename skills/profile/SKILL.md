@@ -1,9 +1,11 @@
 ---
 name: profile
-description: "Measure or compare a Roblox playtest: frame times, stutters, FPS, server heartbeat and memory. Also finds the open Studio place and compares repeated runs. Use for profiling, lag spikes and before versus after timing."
+description: "Count a game's work without Studio, or measure and compare a Roblox playtest: frame times, stutters, FPS, server heartbeat and memory. Also finds the open Studio place and compares repeated runs. Use for profiling, lag spikes and before versus after timing."
 ---
 
 # Measure a playtest
+
+When the user writes `rehearse`, has no Studio at hand or asks which code is busiest, call **rocore_rehearse**. It runs the game's code in a simulated Roblox and needs no approval. Read the code at the places it names before you suggest a change, and call it again after the edit. Its units compare code with code. Never turn them into milliseconds or FPS. For real timing continue here.
 
 Use **rocore_studio**. The default action `detect` names the open place, why it was chosen and which scripts differ from the folder. If it lists several places, ask which one and pass `place`. If scripts differ, let the creator decide which side to sync before measuring.
 

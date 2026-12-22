@@ -1,0 +1,126 @@
+// Counting work without Studio: what stands out, what an edit changes, and what is never claimed.
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as fs from "node:fs/promises";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { afterEdit, beforeEdit, beforeStop } from "../dist/hook.js";
+import { measure, play, rehearsal } from "../dist/rehearse.js";
+import { review } from "../dist/ops.js";
+import { makeRoot, put } from "../scripts/fixture.mjs";
+
+const PROJECT=JSON.stringify({name:"g",tree:{$className:"DataModel",ServerScriptService:{$path:"server"},StarterPlayer:{StarterPlayerScripts:{$path:"client"}},
+  ReplicatedStorage:{State:{$className:"RemoteEvent"}},Workspace:{Coins:{$className:"Folder"}}}});
+const HEAD=`local RunService = game:GetService("RunService")\n`;
+async function game(t,{server="",client=""}) {
+  const root=await makeRoot(t);
+  await put(root,"default.project.json",PROJECT);
+  await put(root,"server/Main.server.luau",HEAD+server);
+  await put(root,"client/Main.client.luau",HEAD+client);
+  return root;
+}
+const work=async root=>measure(await play(root));
+const loads=w=>w.loads.map(l=>`${l.severity} ${l.kind} ${l.at.file}:${l.at.line}`);
+
+test("each kind of heavy work is found at its line, with its real pace",async t=>{
+  const w=await work(await game(t,{server:`for i = 1, 300 do Instance.new("Part", workspace.Coins) end
+task.spawn(function()
+	while true do
+		task.wait(3)
+		for i = 1, 25000 do local _ = i * 2 end
+	end
+end)
+RunService.Heartbeat:Connect(function()
+	game.ReplicatedStorage.State:FireAllClients({ 1, 2, 3 })
+end)
+game.Players.PlayerAdded:Connect(function(player)
+	RunService.Stepped:Connect(function() local _ = player.Name end)
+end)`,client:`RunService.RenderStepped:Connect(function()
+	for _, x in workspace:GetDescendants() do local _ = x.Name end
+end)
+RunService.Heartbeat:Connect(function()
+	local p = Instance.new("Part")
+	p:Destroy()
+end)`}));
+  const got=loads(w);
+  for (const want of ["medium spike server/Main.server.luau:5","high traffic server/Main.server.luau:10","high create client/Main.client.luau:6","medium walk client/Main.client.luau:3","medium leak server/Main.server.luau:13"])
+    assert.ok(got.includes(want),`${want} in ${got.join(", ")}`);
+  const loop=w.callbacks.find(c=>c.at.line===5 && c.side==="server");
+  assert.ok(Math.abs(loop.every-3)<.1,`${loop.every}`);
+  assert.match(w.loads.find(l=>l.kind==="spike").title,/about every 3 s/);
+});
+test("a calm game has nothing that stands out",async t=>{
+  const w=await work(await game(t,{server:`while true do task.wait(1) local _ = #workspace.Coins:GetChildren() end`,client:`RunService.RenderStepped:Connect(function(dt) local _ = dt * 2 end)`}));
+  assert.deepEqual(loads(w),[]);
+  assert.ok(w.client>0 && w.client<100);
+});
+test("an empty frame loop counts one round per frame",async t=>{
+  const w=await work(await game(t,{server:"while true do task.wait() end"}));
+  assert.ok(w.server<50,`${w.server}`);
+});
+
+const event=(hook_event_name,file_path)=>({hook_event_name,session_id:"s1",tool_name:"Edit",tool_input:{file_path}});
+const edit=async(root,file,text)=>{ await beforeEdit(event("PreToolUse",file),root); await put(root,file,text); return afterEdit(event("PostToolUse",file),root); };
+const stop=root=>beforeStop({hook_event_name:"Stop",session_id:"s1"},root);
+const FILE="client/Main.client.luau";
+test("an edit is judged by the work it adds, and undoing it is noticed",async t=>{
+  const root=await game(t,{client:"RunService.RenderStepped:Connect(function(dt) local _ = dt end)"}), old=await fs.readFile(path.join(root,FILE),"utf8");
+  const heavy=HEAD+"-- secretName\nRunService.RenderStepped:Connect(function()\n\tfor i = 1, 31000 do local _ = i end\nend)";
+  const said=await edit(root,FILE,heavy);
+  assert.match(said,/client work per frame went from [\d.]+ to 31,0\d\d units \([\d,]+ times as much\)/);
+  assert.match(said,/new: high heavy frame callback at line 3/);
+  assert.doesNotMatch(said,/secretName|Main|RenderStepped|client\//,"Only fixed words and numbers go into the conversation");
+  assert.equal(await edit(root,FILE,heavy+"\n"),undefined,"Said once");
+  assert.match(await stop(root),/much more work in the simulated run \(1 high\)/);
+  assert.equal(await stop(root),undefined);
+  assert.match(await edit(root,FILE,old),/back at|1 thing that stood out is gone/);
+});
+test("a script that broke is not praised for doing less",async t=>{
+  const root=await game(t,{client:"RunService.RenderStepped:Connect(function() for i = 1, 6000 do local _ = i end end)"});
+  const said=await edit(root,FILE,HEAD+"local x = = 1");
+  assert.doesNotMatch(said ?? "",/went from|gone/);
+});
+test("rehearsal can be switched off",async t=>{
+  const root=await game(t,{client:"print(1)"});
+  process.env.ROCORE_REHEARSAL="off";
+  t.after(()=>{delete process.env.ROCORE_REHEARSAL;});
+  await edit(root,FILE,"print(2)");
+  assert.doesNotMatch((await review(root,{rehearse:true})).text,/Simulated run/);
+  await assert.rejects(fs.access(path.join(root,".rocore/rehearsal.json")));
+});
+test("a scan shows how often the code it read really ran",async t=>{
+  const root=await game(t,{client:"RunService.Heartbeat:Connect(function()\n\tlocal _ = workspace:GetDescendants()\nend)"});
+  const r=await review(root,{rehearse:true,report:true});
+  assert.match(r.text,/GetDescendants ran 60 times per second/);
+  assert.match(r.text,/Game code ran only in the simulator/);
+  const html=await fs.readFile(path.join(root,r.data.report),"utf8");
+  assert.match(html,/Counted in a simulated run/);
+});
+test("names from the project can't break out of the report or the reply",async t=>{
+  const root=await makeRoot(t);
+  await put(root,"default.project.json",JSON.stringify({name:"g",tree:{$className:"DataModel",ServerScriptService:{"<img src=x onerror=alert(1)>":{$path:"a.server.luau"}}}}));
+  await put(root,"a.server.luau",HEAD+"RunService.Heartbeat:Connect(function() for i = 1, 8000 do local _ = i end end)");
+  const r=await rehearsal(root,{report:true});
+  assert.equal(r.data.loads.length,1);
+  assert.doesNotMatch(await fs.readFile(path.join(root,r.data.report),"utf8"),/<img/);
+});
+test("a run by PlayerMind is used, and a linked data folder is refused",async t=>{
+  const root=await game(t,{server:"while true do task.wait(1) end"});
+  await play(root);
+  await fs.mkdir(path.join(root,".playermind"));
+  await fs.rename(path.join(root,".rocore/rehearsal.json"),path.join(root,".playermind/rehearsal.json"));
+  assert.equal((await play(root)).reused,true);
+  const other=await makeRoot(t), linked=await game(t,{server:"print(1)"});
+  await fs.symlink(other,path.join(linked,".rocore"));
+  await assert.rejects(play(linked),/real folders/);
+  assert.deepEqual(await fs.readdir(other),[]);
+});
+test("both plugins carry the same simulator",async()=>{
+  const r=spawnSync(process.execPath,["sim/embed.mjs","--check"],{encoding:"utf8"});
+  assert.equal(r.status,0,r.stderr);
+  const h=createHash("sha256");
+  for (const dir of ["sim","sim/native","sim/runtime","src/sim"]) for (const f of (await fs.readdir(dir,{withFileTypes:true})).filter(f=>f.isFile()).sort((a,b)=>a.name<b.name ? -1 : 1))
+    h.update(f.name).update(await fs.readFile(path.join(dir,f.name)));
+  assert.equal(h.digest("hex").slice(0,16),"03affe5dc87a2d77");
+});

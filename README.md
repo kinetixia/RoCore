@@ -7,7 +7,7 @@
 
 <h1 align="center">Find the work your Roblox game repeats every frame</h1>
 
-In the picture the core beats too often and the frame bars behind it spike. Once the work slows down, the spikes are gone. RoCore is a Claude Code plugin that looks for that kind of work in your Luau code. It shows you the line that does it and the callback that keeps calling it, and it can time the game in Studio before and after your change.
+In the picture the core beats too often and the frame bars behind it spike. Once the work slows down, the spikes are gone. RoCore is a Claude Code plugin that looks for that kind of work in your Luau code. It shows you the line that does it and the callback that keeps calling it, counts how much work your code does without opening Studio, and can time the game in Studio before and after your change.
 
 <p align="center">
   <a href="#install"><strong>Install</strong></a> &nbsp;&nbsp;
@@ -86,9 +86,10 @@ You don't need a command. Ask Claude to change your game, and RoCore compares th
 
 1. Before the first edit of a session it remembers which slow spots were already there.
 2. After each edit it reports only what that edit brought in. It stays quiet when there is nothing new.
-3. If a high-priority finding is still open when Claude wants to finish, RoCore asks it once to look at the code.
+3. It also runs your game's code in a [simulated Roblox](docs/guide.md#count-the-work-without-studio) and compares the work per frame, regular spikes, network traffic and leaks with the start of the session.
+4. If a high-priority finding is still open when Claude wants to finish, RoCore asks it once to look at the code.
 
-This reads local files only and never changes your code. It doesn't touch projects without Roblox files. Set `ROCORE_GUARD=off` to turn it off.
+This works on local files only and never changes your code. It doesn't touch projects without Roblox files. Set `ROCORE_GUARD=off` to turn it off.
 
 ## Commands
 
@@ -96,6 +97,7 @@ You only need these when you want to be sure.
 
 - `/rocore:optimize` tells you where to start when the game stutters.
 - `/rocore:scan` finds work that repeats and what your edits added.
+- `/rocore:profile rehearse` shows the busiest code without Studio.
 - `/rocore:profile` measures if the game is faster than before.
 - `/rocore:kit` gives you ready modules, such as an object pool.
 - `/rocore:updates` explains how your copy gets new versions.
@@ -105,6 +107,7 @@ You only need these when you want to be sure.
 ## Reading a result
 
 - **Source** findings identify repeated work and the callbacks that trigger it. A high priority tells you where to look first.
+- **Simulated run** counts come from your own code, which really ran. They compare code with code. They are not milliseconds and leave out rendering, physics and the engine's own work.
 - **Comparison** reports show which findings changed since a baseline. Inspect the diff and verify that the game still behaves correctly.
 - **Playtest** measurements come from Studio captures. Use the same device, route and graphics settings before and after the edit. So far the Studio connection has only been tested against a simulated Studio.
 
@@ -112,7 +115,7 @@ You only need these when you want to be sure.
 
 <p><a href="https://github.com/kinetixia/PlayerMind"><img src="docs/images/together.webp" width="100%" alt="A blocky player walks from a pink plate with the letters PM to a yellow plate with the letters RO, where one frame bar is much taller than the rest"></a></p>
 
-PlayerMind plays a journey in Studio and checks whether a player can finish it. With both plugins installed, RoCore finds that run by itself and adds frame timing to it. You see which step of the game was slow, on which device and with how many players. Each plugin also works alone.
+PlayerMind plays a journey in Studio and checks whether a player can finish it. With both plugins installed, RoCore finds that run by itself and adds frame timing to it. You see which step of the game was slow, on which device and with how many players. Without Studio both plugins share one simulated run after each edit: PlayerMind says what broke, RoCore says what got heavier. Each plugin also works alone.
 
 **[Open PlayerMind](https://github.com/kinetixia/PlayerMind)**
 

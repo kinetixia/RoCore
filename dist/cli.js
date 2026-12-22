@@ -8,6 +8,7 @@ import { probe } from "./profile.js";
 import { kit } from "./kit.js";
 import { tune } from "./tune.js";
 import { lab } from "./lab.js";
+import { rehearsal } from "./rehearse.js";
 import { guard } from "./guard.js";
 import { studio } from "./studio/ops.js";
 import { VERSION } from "./types.js";
@@ -18,6 +19,7 @@ const help = `RoCore ${VERSION} · Roblox performance tools
   guard [--accept] [--embedded]      review changes or accept the current reference
   updates status|path|enable|disable|check|apply|rollback   manage standalone updates
   init                               prepare local .rocore/imports
+  rehearse [--place FILE] [--fresh] [--report]   run the game in a simulated Roblox and count its work
   scan [--embedded] [--domain NAME] [--report]     review Luau and XML
   baseline NAME                      save a complete, named baseline
   compare NAME [--report]            compare the project with a baseline
@@ -36,6 +38,7 @@ Use --json and --root DIR on any command. Scan, compare and gate also take
 p95 drift (0..100). Scan, baseline, compare, gate and guard take --source folder|studio. Read imports from .rocore/imports/.`;
 const analysis = ["source", "embedded", "mode", "domain", "offset", "limit", "report", "file", "compare", "target", "severity", "maxRegression"];
 const commands = {
+    rehearse: [0, 0, ["place", "fresh", "report"]],
     lab: [1, 1, ["report"]], guard: [0, 0, ["accept", "embedded", "source"]], studio: [0, 1, ["side", "place", "target", "seconds"]], updates: [1, 1, []], init: [0, 0, []], scan: [0, 0, analysis], baseline: [1, 1, ["mode", "embedded", "source"]], compare: [1, 1, analysis], gate: [0, 0, [...analysis, "baseline"]],
     explain: [0, 1, []], probe: [1, 1, []], profile: [1, 1, ["compare", "target", "report", "maxRegression"]],
     kit: [0, 1, ["export"]], tune: [1, 1, ["apply", "undo"]],
@@ -60,7 +63,7 @@ export async function run(argv) {
         const key = a === "--max-regression" ? "maxRegression" : a.slice(2);
         if (Object.hasOwn(opts, key))
             throw new Error("Duplicate option.");
-        if (["json", "report", "export", "embedded", "accept"].includes(key))
+        if (["json", "report", "export", "embedded", "accept", "fresh"].includes(key))
             opts[key] = true;
         else {
             const arg = argv[++i];
@@ -87,6 +90,9 @@ export async function run(argv) {
     switch (cmd) {
         case "updates":
             result = await updateCommand(root, first);
+            break;
+        case "rehearse":
+            result = await rehearsal(root, { place: opts.place, fresh: opts.fresh === true, report: o.report });
             break;
         case "lab":
             result = await lab(root, first, o.report);
@@ -123,6 +129,9 @@ export async function run(argv) {
             break;
         case "compare":
             result = await review(root, { ...o, baseline: first });
+            break;
+        case "scan":
+            result = await review(root, { ...o, rehearse: true });
             break;
         default: result = await review(root, o);
     }
