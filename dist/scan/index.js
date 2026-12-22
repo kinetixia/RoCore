@@ -6,9 +6,10 @@ import { isInside, readFileNoFollow } from "../util/fsSafe.js";
 import { label, hash } from "../util/workspace.js";
 import { VERSION } from "../types.js";
 import { rank } from "../rules.js";
+import { isBinary } from "../sim/binary.js";
 import { parseScript, auditScripts } from "./analyze.js";
 import { parseRojoProject, instancePathFor, DEFAULT_TEMPLATE_MAPPINGS, scriptTypeOf } from "./rojo.js";
-import { inspectScene } from "./scene.js";
+import { inspectBinary, inspectScene } from "./scene.js";
 import { stampOf } from "../studio/session.js";
 const denied = new IgnoreMatcher().addPatterns(SENSITIVE_PATTERNS);
 const excluded = new Set([...ALWAYS_SKIP_DIRS, "vendor", ".cache", ".idea", ".vscode"].map(s => s.toLowerCase()));
@@ -167,7 +168,7 @@ export async function scan(root, signal, only, embedded = false, identity) {
             (directory && excluded.has(name.toLowerCase())) || sensitive(rel, directory) ||
             git.ignores(rel, directory) || ignore.ignores(rel, directory);
         // Overlap up to eight adjacent, eligible source reads. A wave never
-        // crosses a directory, ignore boundary, script/byte limit or XML input.
+        // crosses a directory, ignore boundary, script/byte limit or place file.
         // Parsing in sorted order keeps call paths and diagnostics deterministic.
         const pending = new Map();
         for (const [index, entry] of files.entries()) {
@@ -192,13 +193,9 @@ export async function scan(root, signal, only, embedded = false, identity) {
             }
             if (!entry.isFile() || (only !== undefined && rel !== only))
                 continue;
-            const xml = /\.rbx[ml]x$/i.test(rel);
+            const place = /\.rbx[ml]x?$/i.test(rel);
             const project = rel.endsWith(".project.json");
-            if (/\.rbx[ml]$/i.test(rel)) {
-                warn(rel + " · binary export skipped. Supply XML or Luau.");
-                continue;
-            }
-            if (!project && !xml && !scriptFile(rel))
+            if (!project && !place && !scriptFile(rel))
                 continue;
             if (++accepted > maxFiles || review.bytes >= maxBytes) {
                 budgetHit = true;
@@ -206,7 +203,7 @@ export async function scan(root, signal, only, embedded = false, identity) {
                 return;
             }
             try {
-                if (only === undefined && !xml && !project && !pending.size) {
+                if (only === undefined && !place && !project && !pending.size) {
                     const width = Math.min(8, Math.floor((maxBytes - review.bytes) / maxScriptBytes), maxFiles - accepted + 1, 100000 - visited + 1);
                     for (let j = index; j < index + width; j++) {
                         const item = files[j];
@@ -220,7 +217,7 @@ export async function scan(root, signal, only, embedded = false, identity) {
                 }
                 const read = pending.get(index);
                 pending.delete(index);
-                const bytes = await (read ?? readFileNoFollow(file, Math.min(xml ? 16_000_000 : maxScriptBytes, maxBytes - review.bytes)));
+                const bytes = await (read ?? readFileNoFollow(file, Math.min(!place ? maxScriptBytes : /x$/i.test(rel) ? 16_000_000 : 64_000_000, maxBytes - review.bytes)));
                 if (!bytes)
                     throw new Error("Cannot read script");
                 review.bytes += bytes.length;
@@ -234,9 +231,11 @@ export async function scan(root, signal, only, embedded = false, identity) {
                     warn("Duplicate path after redaction. Narrow the scan.");
                 const digest = hash(bytes);
                 fingerprints.set(clean, digest);
-                const cached = !xml && !project ? memory.get(rel) : undefined;
+                const cached = !place && !project ? memory.get(rel) : undefined;
                 const hit = cached?.digest === digest;
-                const text = hit ? "" : new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+                // Older .rbxm files hold XML, so the content decides.
+                const binary = place && isBinary(bytes);
+                const text = hit || binary ? "" : new TextDecoder("utf-8", { fatal: true }).decode(bytes);
                 if (text.includes("\0"))
                     throw new Error("Unexpected binary data");
                 if (project) {
@@ -249,8 +248,8 @@ export async function scan(root, signal, only, embedded = false, identity) {
                     identity?.projects.push(text);
                     projects++;
                 }
-                else if (xml) {
-                    const result = inspectScene(clean, text, embedded);
+                else if (place) {
+                    const result = binary ? inspectBinary(clean, bytes, embedded) : inspectScene(clean, text, embedded);
                     if (embedded && result.sources.length !== result.scene.scripts)
                         warn(clean + " · some scripts have no readable Source property");
                     for (const [index, unit] of result.sources.entries()) {
@@ -295,8 +294,9 @@ export async function scan(root, signal, only, embedded = false, identity) {
                     review.scripts++;
                 }
             }
-            catch {
-                warn(rel + " · unreadable, unsupported or over limit");
+            catch (e) {
+                // Only one reason is worth naming, because the user can do something about it.
+                warn(rel + (e instanceof Error && /Zstandard/.test(e.message) ? " · needs Node.js 22.15 or newer" : " · unreadable, unsupported or over limit"));
             }
         }
     }
@@ -318,7 +318,7 @@ export async function scan(root, signal, only, embedded = false, identity) {
         return name;
     });
     if (!review.scripts && !review.scenes.length)
-        warn("No supported Luau or scene XML in scope.");
+        warn("No supported Luau, place or model file in scope.");
     memory.clear();
     for (const [file, value] of next)
         memory.set(file, value);

@@ -1,24 +1,6 @@
 ---
 name: optimize
 description: "Use for Roblox performance work, lag, FPS drops, slow Luau or Rojo, memory growth, network spam, optymalizacja gry, spadki FPS, ścinki or lagi w Roblox. Choose the smallest relevant RoCore checks and verify any changes."
-hooks:
-  PreToolUse:
-    - matcher: "Edit|Write|MultiEdit"
-      hooks:
-        - type: command
-          command: 'node "${CLAUDE_PLUGIN_ROOT}/dist/hook.js" --skill'
-          timeout: 35
-  PostToolUse:
-    - matcher: "Edit|Write|MultiEdit|mcp__.*__multi_edit"
-      hooks:
-        - type: command
-          command: 'node "${CLAUDE_PLUGIN_ROOT}/dist/hook.js" --skill'
-          timeout: 35
-  Stop:
-    - hooks:
-        - type: command
-          command: 'node "${CLAUDE_PLUGIN_ROOT}/dist/hook.js" --skill'
-          timeout: 35
 ---
 
 # Optimize a Roblox experience

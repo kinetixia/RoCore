@@ -3,7 +3,7 @@
 // It never edits code, never opens Studio and never prints project text. Game code runs only in
 // the simulator, which has no files and no network.
 import * as path from "node:path";
-import { existsSync, realpathSync, promises as fs } from "node:fs";
+import { realpathSync, promises as fs } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { guard, key, remember } from "./guard.js";
 import { isInside, readFileNoFollow, readJson, writeJsonAtomic } from "./util/fsSafe.js";
@@ -156,10 +156,6 @@ export async function main() {
 }
 
 if (process.argv[1] && realpathSync(process.argv[1])===fileURLToPath(import.meta.url)) {
-  // The skill declares the same hook for copies that came without hooks/hooks.json. Never run both.
-  const packaged = existsSync(fileURLToPath(new URL("../hooks/hooks.json",import.meta.url)));
-  if (!(process.argv.includes("--skill") && packaged)) {
-    const run = (await newest(process.env.CLAUDE_PROJECT_DIR ?? "","hook").catch(()=>null) as {main?: typeof main}|null)?.main ?? main;
-    run().catch(()=>console.log(JSON.stringify({hookSpecificOutput:{hookEventName:"PostToolUse",additionalContext:"RoCore could not check this edit. Use rocore_guard before reporting a pass."}})));
-  }
+  const run = (await newest(process.env.CLAUDE_PROJECT_DIR ?? "","hook").catch(()=>null) as {main?: typeof main}|null)?.main ?? main;
+  run().catch(()=>console.log(JSON.stringify({hookSpecificOutput:{hookEventName:"PostToolUse",additionalContext:"RoCore could not check this edit. Use rocore_guard before reporting a pass."}})));
 }

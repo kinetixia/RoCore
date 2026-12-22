@@ -133,11 +133,11 @@ test("a damaged state never blocks an edit",async t=>{
     assert.equal(await edit(root,"a.luau","return {1}"),undefined);
   }
 });
-test("the packaged hooks run the built script once, also when the skill is loaded",async t=>{
+test("the packaged hooks run the built script, and no skill brings hooks of its own",async t=>{
   const {hooks}=JSON.parse(await fs.readFile("hooks/hooks.json","utf8"));
   assert.deepEqual(Object.keys(hooks),["PreToolUse","PostToolUse","Stop"]);
-  const skill=await fs.readFile("skills/optimize/SKILL.md","utf8");
-  assert.equal(skill.match(/dist\/hook\.js" --skill/g).length,3);
+  // A hosted session refuses to start such a skill.
+  for(const name of await fs.readdir("skills")) assert.doesNotMatch((await fs.readFile(`skills/${name}/SKILL.md`,"utf8")).split("\n---")[0],/^hooks:/m,name);
   const root=await makeRoot(t);
   const run=(e,args=[],env={})=>{
     const r=spawnSync(process.execPath,["dist/hook.js",...args],{input:JSON.stringify(e),encoding:"utf8",env:{...process.env,CLAUDE_PROJECT_DIR:root,...env}});
@@ -147,7 +147,6 @@ test("the packaged hooks run the built script once, also when the skill is loade
   await put(root,"a.luau","return {}");
   assert.equal(run(event("PreToolUse","a.luau")),"");
   await put(root,"a.luau",BUSY);
-  assert.equal(run(event("PostToolUse","a.luau"),["--skill"]),"");
   assert.equal(run(event("PostToolUse","a.luau"),[],{ROCORE_GUARD:"off"}),"");
   assert.match(JSON.parse(run(event("PostToolUse","a.luau"))).hookSpecificOutput.additionalContext,/1 high/);
   assert.equal(JSON.parse(run({hook_event_name:"Stop",session_id:"s1"})).decision,"block");

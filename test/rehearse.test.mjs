@@ -175,5 +175,5 @@ test("both plugins carry the same simulator",async()=>{
   const h=createHash("sha256");
   for (const dir of ["sim","sim/native","sim/runtime","src/sim"]) for (const f of (await fs.readdir(dir,{withFileTypes:true})).filter(f=>f.isFile()).sort((a,b)=>a.name<b.name ? -1 : 1))
     h.update(f.name).update(await fs.readFile(path.join(dir,f.name)));
-  assert.equal(h.digest("hex").slice(0,16),"03affe5dc87a2d77");
+  assert.equal(h.digest("hex").slice(0,16),"3354f8588c788b5f");
 });

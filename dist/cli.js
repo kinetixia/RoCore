@@ -20,7 +20,7 @@ const help = `RoCore ${VERSION} · Roblox performance tools
   updates status|path|enable|disable|check|apply|rollback   manage standalone updates
   init                               prepare local .rocore/imports
   rehearse [--place FILE] [--fresh] [--report]   run the game in a simulated Roblox and count its work
-  scan [--embedded] [--domain NAME] [--report]     review Luau and XML
+  scan [--embedded] [--domain NAME] [--report]     review Luau, places and models
   baseline NAME                      save a complete, named baseline
   compare NAME [--report]            compare the project with a baseline
   gate [--baseline NAME] [--severity high|medium|low]   exit 3 on HOLD

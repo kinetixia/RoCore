@@ -28,7 +28,7 @@ interface Tool {
 const str = (description:string, values?:readonly string[]):Field => ({ type:"string", description, maxLength:400, ...(values ? {enum:values}:{}) });
 const int = (minimum:number, maximum:number):Field => ({type:"integer", minimum, maximum});
 const report = {type:"boolean", description:"Save .rocore/reports/latest.html"};
-const embedded = {type:"boolean",description:"Inspect embedded XML script sources"};
+const embedded = {type:"boolean",description:"Inspect scripts inside .rbxl, .rbxm and XML files"};
 const source = str("Read scripts from the folder or the open Studio place. Default folder, or studio when it has no scripts",sources);
 const profile = {
   file:str("JSON in .rocore/imports"), compare:str("Second JSON filename"),

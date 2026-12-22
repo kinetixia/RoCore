@@ -4,7 +4,7 @@
 
 ## Choose a project
 
-RoCore reads scripts on disk. Open Claude Code at the root of your Roblox project. A Rojo project gives RoCore the mapping it needs to follow calls between files. For an XML export, use `--embedded` to include source stored in the scene.
+RoCore reads scripts on disk. Open Claude Code at the root of your Roblox project. A Rojo project gives RoCore the mapping it needs to follow calls between files. For a saved place or model, use `--embedded` to include the scripts stored in it.
 
 [Install from the marketplace](updates.md#choose-a-launcher) or [download the current ZIP](https://github.com/kinetixia/RoCore/archive/refs/heads/main.zip). Use one installation method per session. Keep a standalone copy outside your game. With Node.js 20 or newer, the checked-in `dist/` is ready to use.
 
@@ -30,7 +30,7 @@ node "$RC" scan --source studio         # review its scripts without exporting t
 node "$RC" studio measure --side client # time the running playtest
 ```
 
-A folder without scripts or scene XML uses Studio by itself. `--source studio` or `--source folder` decides explicitly, also for `baseline`, `compare`, `gate` and `guard`. Paths under `studio/` name instances. Disabled scripts and package folders are skipped. References from the folder and from Studio are kept apart. Set `ROCORE_STUDIO=off` to prevent any connection.
+A folder without scripts or scene XML uses Studio by itself. If Studio isn't open, a saved `.rbxl` is read instead. `--source studio` or `--source folder` decides explicitly, also for `baseline`, `compare`, `gate` and `guard`. Paths under `studio/` name instances. Disabled scripts and package folders are skipped. References from the folder and from Studio are kept apart. Set `ROCORE_STUDIO=off` to prevent any connection.
 
 ### Read the result
 
@@ -187,7 +187,7 @@ node "$RC" tune src/client/Wake.client.luau --undo REVIEW_ID
 RoCore checks 39 patterns across CPU, memory, networking, physics, rendering, storage and UI. `explain` lists every rule. It follows common frame signals, fast loops, named functions, direct module calls and simple Rojo paths. It can miss dynamic dispatch, wrapper libraries, aliases, timing hidden in helpers or metatables, interpolated expressions and complex Luau syntax. Unrelated methods sharing a Roblox API name may match. Static priority describes review order.
 
 - Scans `.lua` and `.luau` files with common Rojo `.project.json` mappings. With no project file it assumes the standard `src/client`, `src/server`, `src/shared` template for linking. Side labels come from filename suffixes.
-- Reads selected properties of `.rbxlx` and `.rbxmx` XML. Counts explicit properties and enabled emitters or lights. Disabled effects, runtime changes and visibility matter. Embedded scripts are counted by default. Pass `--embedded` on scan, baseline, compare, gate or guard to inspect inline source. Locations such as `Place.rbxlx#LocalScript-2:17` refer to the script index and line inside its source. Embedded scripts are analyzed individually. Rojo cross-module linking applies to standalone files. Do not mix two exports of the same scripts in a baseline. Binary `.rbxl` and `.rbxm` inputs make the scan incomplete.
+- Reads selected properties of saved places and models, `.rbxl`, `.rbxm`, `.rbxlx` and `.rbxmx`. Counts explicit properties and enabled emitters or lights. Disabled effects, runtime changes and visibility matter. Embedded scripts are counted by default. Pass `--embedded` on scan, baseline, compare, gate or guard to inspect inline source. Locations such as `Place.rbxlx#LocalScript-2:17` refer to the script index and line inside its source. Embedded scripts are analyzed individually. Rojo cross-module linking applies to standalone files. Do not mix two exports of the same scripts in a baseline. Binary files have no lines, so their scene findings point at line 1. Files compressed with Zstandard need Node.js 22.15 or newer.
 - Respects common nested `.gitignore` patterns and a root `.rocoreignore`. Skips test directories, specs, dependencies, sensitive paths, symbolic links and plugin state. Excluded files are outside the review scope. See [security and limits](../SECURITY.md).
 - Uses in-process parsing reuse with a fresh content digest each scan. A separate CLI invocation starts with an empty cache. Reading never runs game code. The simulated run does, in a sandbox.
 

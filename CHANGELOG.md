@@ -1,5 +1,16 @@
 # Changes
 
+## 0.10.0
+
+Update PlayerMind to 0.21.0 at the same time.
+
+- **RoCore reads `.rbxl` and `.rbxm` in every scan.** Parts, shadows, lights, particles, transparent parts and invisible colliders are counted as in the XML formats, and `--embedded` reads the scripts inside. Such a file no longer makes a scan incomplete. In a folder with only a saved `.rbxl`, an open Studio place still comes first.
+- Binary files have no lines, so scene findings point at line 1. An older `.rbxm` that holds XML is read as XML. A damaged file is reported and the rest of the scan goes on.
+- **`/rocore:optimize` starts in hosted Claude Code sessions.** They refuse a skill that brings hooks of its own. The hooks are in `hooks/hooks.json` only, as before.
+- A hostile place file can no longer describe an endless tree.
+- The shared simulator is the one from PlayerMind 0.21.0.
+- Rules are unchanged. Saved baselines and accepted checkpoints stay valid.
+
 ## 0.9.1
 
 Fixes for stability. Update PlayerMind to 0.20.1 at the same time.

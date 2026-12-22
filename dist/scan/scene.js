@@ -1,3 +1,4 @@
+import { readBinary } from "../sim/binary.js";
 const part = new Set(["Part", "MeshPart", "SpawnLocation", "UnionOperation", "WedgePart", "TrussPart", "Seat", "VehicleSeat", "CornerWedgePart"]);
 const lights = new Set(["PointLight", "SpotLight", "SurfaceLight"]);
 const scriptType = /^(LocalScript|ModuleScript|Script)$/;
@@ -37,23 +38,16 @@ function sourceText(raw) {
         throw new Error("Oversized embedded script");
     return value;
 }
-export function inspectScene(file, text, embedded = false) {
+const kept = ["Rate", "Enabled", "Shadows", "Anchored", "CastShadow", "Transparency", "CanCollide"];
+const fail = () => { throw new Error("Unsupported, incomplete or oversized Roblox file."); };
+function tally(file, embedded, most) {
     const sources = [];
-    let sourceAt = 0, translucentAt = 0, invisibleAt = 0;
     const scene = { file, instances: 0, parts: 0, unanchored: 0, shadows: 0, emitters: 0, particlesPerSecond: 0, lights: 0, scripts: 0, translucent: 0, invisibleColliders: 0 };
     const findings = [];
-    const fail = () => { throw new Error("Unsupported, incomplete or oversized Roblox XML."); };
-    const tags = [], items = [];
-    let pos = 0, line = 1, nodes = 0, root = false, prop = "", shadowLights = 0;
-    let dynamicAt = 0, shadowsAt = 0, lightsAt = 0, particlesAt = 0;
-    function advance(end) {
-        while (pos < end)
-            if (text.charCodeAt(pos++) === 10)
-                line++;
-    }
+    let shadowLights = 0, dynamicAt = 0, shadowsAt = 0, lightsAt = 0, particlesAt = 0, translucentAt = 0, invisibleAt = 0;
     function count({ type, props, line }) {
         scene.instances++;
-        if (scene.instances > 100000)
+        if (scene.instances > most)
             fail();
         if (part.has(type)) {
             scene.parts++;
@@ -100,6 +94,54 @@ export function inspectScene(file, text, embedded = false) {
             }
         }
     }
+    function done() {
+        const flag = (rule, at, context) => findings.push({ rule, file, line: at, side: "scene", context });
+        if (scene.unanchored >= 100)
+            flag("dynamic-parts", dynamicAt, scene.unanchored + " marked unanchored");
+        if (scene.shadows >= 500)
+            flag("shadow-parts", shadowsAt, scene.shadows + " explicit shadow casters");
+        if (shadowLights >= 8)
+            flag("shadow-lights", lightsAt, shadowLights + " shadow lights");
+        if (scene.particlesPerSecond >= 500)
+            flag("particles", particlesAt, Math.round(scene.particlesPerSecond) + " configured particles/s");
+        if (scene.translucent >= 100)
+            flag("transparent-parts", translucentAt, scene.translucent + " partially transparent parts");
+        if (scene.invisibleColliders >= 100)
+            flag("unseen-colliders", invisibleAt, scene.invisibleColliders + " invisible colliders");
+        return { scene, findings, sources };
+    }
+    return { count, done };
+}
+const binaryProps = new Set([...kept, "Source"]);
+/** A .rbxl or .rbxm file. It has no lines, so what is found points at line 1. */
+export function inspectBinary(file, bytes, embedded = false) {
+    const { count, done } = tally(file, embedded, 400_000);
+    const open = [...readBinary(bytes, binaryProps).roots];
+    for (let node; (node = open.pop());) {
+        const props = new Map();
+        for (const name of kept)
+            if (node.p?.[name] !== undefined)
+                props.set(name, String(node.p[name]));
+        if (embedded && node.source !== undefined) {
+            if (Buffer.byteLength(node.source) > 1_000_000)
+                fail();
+            props.set("Source", node.source.replace(/\r\n?/g, "\n"));
+        }
+        count({ type: node.c, line: 1, props });
+        for (let i = (node.k?.length ?? 0) - 1; i >= 0; i--)
+            open.push(node.k[i]);
+    }
+    return done();
+}
+export function inspectScene(file, text, embedded = false) {
+    const { count, done } = tally(file, embedded, 100_000);
+    const tags = [], items = [];
+    let pos = 0, line = 1, nodes = 0, root = false, prop = "", sourceAt = 0;
+    function advance(end) {
+        while (pos < end)
+            if (text.charCodeAt(pos++) === 10)
+                line++;
+    }
     while (pos < text.length) {
         const start = text.indexOf("<", pos);
         const raw = text.slice(pos, start === -1 ? text.length : start);
@@ -135,7 +177,7 @@ export function inspectScene(file, text, embedded = false) {
                         fail();
                     current.props.set(prop, sourceText(text.slice(sourceAt, pos)));
                 }
-                if (["Rate", "Enabled", "Shadows", "Anchored", "CastShadow", "Transparency", "CanCollide"].includes(prop) && raw.length < 50)
+                if (kept.includes(prop) && raw.length < 50)
                     items.at(-1)?.props.set(prop, raw.trim());
                 prop = "";
             }
@@ -174,18 +216,5 @@ export function inspectScene(file, text, embedded = false) {
     }
     if (!root || tags.length || items.length)
         fail();
-    const flag = (rule, at, context) => findings.push({ rule, file, line: at, side: "scene", context });
-    if (scene.unanchored >= 100)
-        flag("dynamic-parts", dynamicAt, scene.unanchored + " marked unanchored");
-    if (scene.shadows >= 500)
-        flag("shadow-parts", shadowsAt, scene.shadows + " explicit shadow casters");
-    if (shadowLights >= 8)
-        flag("shadow-lights", lightsAt, shadowLights + " shadow lights");
-    if (scene.particlesPerSecond >= 500)
-        flag("particles", particlesAt, Math.round(scene.particlesPerSecond) + " configured particles/s");
-    if (scene.translucent >= 100)
-        flag("transparent-parts", translucentAt, scene.translucent + " partially transparent parts");
-    if (scene.invisibleColliders >= 100)
-        flag("unseen-colliders", invisibleAt, scene.invisibleColliders + " invisible colliders");
-    return { scene, findings, sources };
+    return done();
 }

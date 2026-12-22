@@ -105,7 +105,7 @@ RoCore robi to sam przy edycjach wykonanych przez Claude Code. Zmiany z innego e
 
 Jeśli chcesz stałego punktu odniesienia na dłużej niż jedną sesję, zapisz go w terminalu przez `guard --accept`. Każde kolejne `guard` porówna projekt z tym stanem. Ponowne użycie `--accept` zastępuje poprzedni punkt. Komenda `baseline` pozwala zachować kilka nazwanych porównań.
 
-Do sprawdzenia skryptów osadzonych w plikach `.rbxlx` i `.rbxmx` użyj `scan --embedded`. Numer linii odnosi się do kodu wewnątrz skryptu.
+Do sprawdzenia skryptów osadzonych w plikach `.rbxl`, `.rbxm`, `.rbxlx` i `.rbxmx` użyj `scan --embedded`. Numer linii odnosi się do kodu wewnątrz skryptu.
 
 [Przewodnik po terminalu](guide.md#guard-a-change)
 

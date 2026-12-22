@@ -96,7 +96,7 @@ export async function review(root: string, opts: Options = {}, signal?: AbortSig
     explained.add(f.rule);
   }
   if (offset+limit < visible.length) lines.push("Next offset " + (offset+limit) + " of " + visible.length);
-  if (scenes.length) lines.push(`XML · ${scenes.reduce((n,s)=>n+s.parts,0)} parts. ${opts.embedded ? scanResult.embeddedRead + " embedded scripts examined, line numbers within each script." : "Use --embedded to inspect script sources."}`);
+  if (scenes.length) lines.push(`Places and models · ${scenes.reduce((n,s)=>n+s.parts,0)} parts. ${opts.embedded ? scanResult.embeddedRead + " embedded scripts examined, line numbers within each script." : "Use --embedded to inspect script sources."}`);
   lines.push(`Static hints require verification. Use explain for fixes. ${work ? "Game code ran only in the simulator." : "No game code executed."}`);
   if (measured) lines.push(profileText(measured));
   signal?.throwIfAborted();

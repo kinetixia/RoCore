@@ -45,14 +45,14 @@ export async function choose(studio: Studio, root: string, wanted?: string, sign
 }
 
 export interface Reading { review: Scan; fingerprints: Map<string,string>; scope: string }
-/** Scan the folder. A folder without scripts or scenes is read from the open Studio place instead. */
+/** Scan the folder. Without scripts or an XML scene it is read from the open Studio place instead, which is newer than a saved .rbxl. */
 export async function readProject(root: string, o: { embedded?: boolean; source?: Source } = {}, signal?: AbortSignal): Promise<Reading> {
   if (o.source !== undefined && !sources.includes(o.source)) throw new Error("Choose folder or studio as the source.");
-  if (o.source === "studio" && o.embedded) throw new Error("Embedded XML scripts belong to the folder. Use one source at a time.");
+  if (o.source === "studio" && o.embedded) throw new Error("Embedded scripts belong to the folder. Use one source at a time.");
   let folder: Reading | undefined;
   if (o.source !== "studio") {
     folder = await scan(root, signal, undefined, o.embedded);
-    if (o.source === "folder" || o.embedded || folder.review.scripts || folder.review.scenes.length || !studioAvailable()) return folder;
+    if (o.source === "folder" || o.embedded || folder.review.scripts || folder.review.scenes.some(s => /x$/i.test(s.file)) || !studioAvailable()) return folder;
   }
   try {
     const s = session(root);
