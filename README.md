@@ -1,16 +1,20 @@
-<h1 align="center">RoCore</h1>
-
 <p align="center">
-  <strong>Find the work your Roblox game repeats every frame.</strong><br>
-  A Claude Code plugin and local CLI for Luau performance reviews and Studio timing data.
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/banner-still.webp">
+    <img src="docs/images/banner.webp" width="100%" alt="RoCore spelled in black bricks on a yellow plate. A glowing core beats inside the second O while tall orange frame bars spike behind the letters, then the bars drop and the beat slows down">
+  </picture>
 </p>
 
+<h1 align="center">Find the work your Roblox game repeats every frame</h1>
+
+In the picture the core beats too often and the frame bars behind it spike. Once the work slows down, the spikes are gone. RoCore is a Claude Code plugin that looks for that kind of work in your Luau code. It shows you the line that does it and the callback that keeps calling it, and it can time the game in Studio before and after your change.
+
 <p align="center">
-  <a href="#install"><strong>Install</strong></a> &nbsp;·&nbsp;
-  <a href="#example">Example</a> &nbsp;·&nbsp;
-  <a href="#commands">Commands</a> &nbsp;·&nbsp;
-  <a href="BENCHMARKS.md">Benchmarks</a> &nbsp;·&nbsp;
-  <a href="CHANGELOG.md">Changelog</a> &nbsp;·&nbsp;
+  <a href="#install"><strong>Install</strong></a> &nbsp;&nbsp;
+  <a href="#example">Example</a> &nbsp;&nbsp;
+  <a href="#commands">Commands</a> &nbsp;&nbsp;
+  <a href="BENCHMARKS.md">Benchmarks</a> &nbsp;&nbsp;
+  <a href="CHANGELOG.md">Changelog</a> &nbsp;&nbsp;
   <a href="docs/START-PL.md" lang="pl">Po polsku</a>
 </p>
 
@@ -35,12 +39,12 @@ In [Beacon Island](examples/README.md), RoCore traces a `PreRender` callback in 
 
 The [revised radar](examples/revised/src/client/Radar.client.luau) tracks tagged beacons and refreshes the display at 10 Hz. A local Luau replay compares both versions as a nearby beacon enters and leaves.
 
-```text
-Cosmetic sends  ·  600 simulated frames
-
-Original   ██████████████████   600
-Revised    ███                  100
-```
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/radar-dark.svg">
+  <img src="docs/images/radar-light.svg" width="100%" alt="Cosmetic updates sent in 600 simulated frames: 600 before the change, 100 after it">
+</picture>
+</p>
 
 **Both versions picked the same target at all 100 shared checkpoints.** The replay counts calls using mock services. Check input latency and frame time on a real device before adopting the lower update rate.
 
@@ -70,7 +74,9 @@ You don't need a command. Ask Claude to change your game, and RoCore compares th
 
 This reads local files only and never changes your code. It doesn't touch projects without Roblox files. Set `ROCORE_GUARD=off` to turn it off.
 
-When you want to be sure, four commands are enough:
+## Commands
+
+You only need these when you want to be sure.
 
 | What you want to check | Command |
 | --- | --- |
@@ -85,12 +91,14 @@ When you want to be sure, four commands are enough:
 
 - **Source** findings identify repeated work and the callbacks that trigger it. A high priority tells you where to look first.
 - **Comparison** reports show which findings changed since a baseline. Inspect the diff and verify that the game still behaves correctly.
-- **Playtest** measurements come from Studio captures. Use the same device, route and graphics settings before and after the edit.
+- **Playtest** measurements come from Studio captures. Use the same device, route and graphics settings before and after the edit. So far the Studio connection has only been tested against a simulated Studio.
 
 > [!TIP]
 > For a comparison that lasts longer than one session, ask RoCore to save a named reference such as `before-radar` and compare with it later. Use `/rocore:profile` to see whether frame times changed.
 
 ## Together with PlayerMind
+
+<p><img src="docs/images/together.webp" width="100%" alt="A blocky player walks from a pink plate with the letters PM to a yellow plate with the letters RO, where one frame bar is much taller than the rest"></p>
 
 [PlayerMind](https://github.com/kinetixia/PlayerMind) plays a journey in Studio and checks whether a player can finish it. With both plugins installed, `rocore_studio` finds that run by itself and adds frame timing to it. You see which step of the game was slow, on which device and with how many players. Each plugin also works alone.
 
@@ -117,7 +125,5 @@ npm run bench
 ---
 
 <p align="center">
-  <a href="https://github.com/kinetixia/PlayerMind">PlayerMind</a> &nbsp;·&nbsp; Player journeys &nbsp;&nbsp; / &nbsp;&nbsp;
-  <strong>RoCore</strong> &nbsp;·&nbsp; Game performance<br>
-  <sub>Roblox tools by <a href="https://github.com/kinetixia">Kinetixia</a> &nbsp;·&nbsp; <a href="LICENSE">MIT license</a></sub>
+  <sub>Made by <a href="https://github.com/kinetixia">Kinetixia</a> for people who build on Roblox. <a href="LICENSE">MIT license</a>. Not affiliated with Roblox Corporation.</sub>
 </p>

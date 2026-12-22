@@ -1,14 +1,18 @@
-<h1 align="center">RoCore</h1>
-
 <p align="center">
-  <strong>Sprawdź, co Twoja gra Roblox robi w każdej klatce.</strong><br>
-  Znajdź kosztowne wywołania w Luau i porównaj płynność gry przed zmianą i po niej.
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="images/banner-still.webp">
+    <img src="images/banner.webp" width="100%" alt="Napis RoCore z czarnych klocków na żółtej płycie. W drugim O bije świecący rdzeń, a za literami skaczą wysokie pomarańczowe słupki klatek. Potem słupki opadają, a rdzeń zwalnia">
+  </picture>
 </p>
 
+<h1 align="center">Sprawdź, co Twoja gra Roblox robi w każdej klatce</h1>
+
+Rdzeń na obrazku bije za często i słupki klatek za nim skaczą. Gdy pracy jest mniej, skoki znikają. RoCore to wtyczka do Claude Code, która szuka takiej pracy w Twoim kodzie Luau. Pokazuje linię, która ją wykonuje, i zdarzenie, które ciągle ją wywołuje. Potrafi też zmierzyć płynność gry w Studio przed zmianą i po niej.
+
 <p align="center">
-  <a href="#instalacja"><strong>Instalacja</strong></a> &nbsp;·&nbsp;
-  <a href="#przykład">Przykład</a> &nbsp;·&nbsp;
-  <a href="#polecenia">Polecenia</a> &nbsp;·&nbsp;
+  <a href="#instalacja"><strong>Instalacja</strong></a> &nbsp;&nbsp;
+  <a href="#przykład">Przykład</a> &nbsp;&nbsp;
+  <a href="#polecenia">Polecenia</a> &nbsp;&nbsp;
   <a href="../README.md" lang="en">English</a>
 </p>
 
@@ -33,12 +37,12 @@ W [Beacon Island](../examples/README.md) RoCore wskazuje [linię 8 skryptu klien
 
 [Poprawiona wersja](../examples/revised/src/client/Radar.client.luau) śledzi oznaczone nadajniki i odświeża wskaźnik 10 razy na sekundę. W lokalnym teście Luau pobliski nadajnik pojawiał się i znikał.
 
-```text
-Aktualizacje kierunku kamery  ·  600 klatek
-
-Przed   ██████████████████   600
-Po      ███                  100
-```
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/radar-pl-dark.svg">
+  <img src="images/radar-pl-light.svg" width="100%" alt="Aktualizacje kierunku kamery w 600 klatkach: 600 przed zmianą, 100 po zmianie">
+</picture>
+</p>
 
 **Radar wybrał ten sam cel we wszystkich 100 punktach porównania.** Test liczył wywołania w symulowanym środowisku Roblox. Żeby ocenić płynność i opóźnienie wskaźnika, powtórz tę samą trasę na tym samym urządzeniu i przy tych samych ustawieniach grafiki.
 
@@ -52,7 +56,9 @@ Nie musisz znać żadnych poleceń. Poproś Claude o zmianę w grze, a RoCore po
 
 Czyta przy tym tylko pliki na dysku i nie zmienia kodu. Wyłączysz to przez `ROCORE_GUARD=off`.
 
-Polecenia są dla pewności:
+## Polecenia
+
+Przydają się tylko wtedy, gdy chcesz mieć pewność.
 
 | Co chcesz sprawdzić? | Polecenie |
 | --- | --- |
@@ -89,7 +95,9 @@ Do sprawdzenia skryptów osadzonych w plikach `.rbxlx` i `.rbxmx` użyj `scan --
 
 ## Razem z PlayerMind
 
-PlayerMind przechodzi w Studio wybraną ścieżkę gracza. RoCore sam znajduje ten test i dopisuje do niego pomiar płynności, więc widać, przy którym kroku gra zwalnia. [Scenariusze testów w Studio](https://github.com/kinetixia/PlayerMind/blob/main/docs/STUDIO-TESTS-PL.md) prowadzą przez test solo, multiplayer i mobile obiema wtyczkami.
+<p><img src="images/together.webp" width="100%" alt="Klockowy gracz idzie z różowej płyty z literami PM na żółtą z literami RO, gdzie jeden słupek klatki jest dużo wyższy od reszty"></p>
+
+PlayerMind przechodzi w Studio wybraną ścieżkę gracza. RoCore sam znajduje ten test i dopisuje do niego pomiar płynności, więc widać, przy którym kroku gra zwalnia. Połączenie ze Studio zostało na razie sprawdzone na symulacji. [Scenariusze testów w Studio](https://github.com/kinetixia/PlayerMind/blob/main/docs/STUDIO-TESTS-PL.md) prowadzą przez test solo, multiplayer i mobile obiema wtyczkami.
 
 ## Dalej
 
