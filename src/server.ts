@@ -44,7 +44,7 @@ export const tools = [
     file:str("Plan JSON filename in .rocore/imports"),report,
   },["file"],false,(root,a,signal)=>lab(root,String(a.file),a.report===true,signal)),
   tool("guard","Check performance changes since an accepted checkpoint. Omit accept for a read-only check.",{
-    accept:{type:"boolean",description:"Explicitly replace checkpoint after review"}, embedded, source,
+    accept:{type:"boolean",description:"Explicitly replace checkpoint after review"}, embedded, source, session:str("Session code from a RoCore message"),
   },[],false,(root,a,signal)=>guard(root,{accept:a.accept as boolean|undefined,embedded:a.embedded as boolean|undefined,source:a.source as Source|undefined},signal)),
   tool("scan","Rank Luau and scene work. Choose a next step from callbacks, optional baseline and timing evidence.", {
     embedded, source, baseline:str("Compare to a saved name"), domain:str("Filter",domains), mode:str("Detail",["opus","sonnet"]),

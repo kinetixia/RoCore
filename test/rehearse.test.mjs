@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { afterEdit, beforeEdit, beforeStop } from "../dist/hook.js";
 import { measure, play, rehearsal } from "../dist/rehearse.js";
+import { countAfter, countBefore } from "../dist/work.js";
 import { review } from "../dist/ops.js";
 import { makeRoot, put } from "../scripts/fixture.mjs";
 
@@ -80,6 +81,58 @@ test("a script that broke is not praised for doing less",async t=>{
   const root=await game(t,{client:"RunService.RenderStepped:Connect(function() for i = 1, 6000 do local _ = i end end)"});
   const said=await edit(root,FILE,HEAD+"local x = = 1");
   assert.doesNotMatch(said ?? "",/went from|gone/);
+});
+test("a run without a count keeps the earlier warning and says that it failed",async t=>{
+  const calm="RunService.RenderStepped:Connect(function(dt) local _ = dt end)", root=await game(t,{client:calm});
+  const heavy=HEAD+"RunService.RenderStepped:Connect(function()\n\tfor i = 1, 31000 do local _ = i end\nend)";
+  assert.match(await edit(root,FILE,heavy),/new: high heavy frame callback/);
+  // The simulation dies before it counts anything.
+  const saved=path.join(root,".rocore/rehearsal.json"), spoil=async()=>{
+    await beforeEdit(event("PreToolUse",FILE),root);
+    await put(root,FILE,heavy+"\n-- "+Math.random());
+    await play(root);
+    const run=JSON.parse(await fs.readFile(saved,"utf8"));
+    delete run.raw.measure;
+    await fs.writeFile(saved,JSON.stringify(run));
+    return afterEdit(event("PostToolUse",FILE),root);
+  };
+  assert.match(await spoil(),/could not be counted, because the simulated run failed\. The 1 high from before stays open\./);
+  assert.equal(await spoil(),undefined,"A second failure in a row is not repeated");
+  assert.match(await stop(root),/\(1 high, counted before the last edit, which could not be counted\)/);
+  assert.equal(await stop(root),undefined);
+  // The next real count decides again.
+  assert.match(await edit(root,FILE,HEAD+calm),/back at|is gone/);
+  assert.equal(await stop(root),undefined);
+});
+test("a cancelled count is a failed one, and removing every script is not",async t=>{
+  const root=await game(t,{client:"RunService.RenderStepped:Connect(function(dt) local _ = dt end)"}), id="0123456789abcdef";
+  await countBefore(root,id);
+  await put(root,FILE,"print(2)");
+  assert.deepEqual(await countAfter(root,id,FILE,2,AbortSignal.abort()),{high:2,failed:true});
+  await fs.rename(path.join(root,"default.project.json"),path.join(root,"kept"));
+  assert.deepEqual(await countAfter(root,id,FILE,1),{high:1,failed:true},"A project that can't be read any more is a failure too");
+  await fs.rename(path.join(root,"kept"),path.join(root,"default.project.json"));
+  await fs.rm(path.join(root,FILE));
+  await fs.rm(path.join(root,"server/Main.server.luau"));
+  assert.deepEqual(await countAfter(root,id,FILE,2),{high:0});
+});
+test("a script that broke doesn't clear the warning about heavy work",async t=>{
+  const root=await game(t,{client:"print(1)"});
+  assert.match(await edit(root,FILE,HEAD+"RunService.RenderStepped:Connect(function()\n\tfor i = 1, 31000 do local _ = i end\nend)"),/new: high/);
+  await edit(root,FILE,HEAD+"local x = = 1");
+  assert.match(await stop(root),/\(1 high\)/);
+});
+test("two sessions count from their own start",async t=>{
+  const root=await game(t,{client:"print(1)"}), as=(session_id,name)=>({...event(name,FILE),session_id});
+  const heavy=HEAD+"RunService.RenderStepped:Connect(function()\n\tfor i = 1, 31000 do local _ = i end\nend)";
+  await beforeEdit(as("a","PreToolUse"),root);
+  await put(root,FILE,heavy);
+  assert.match(await afterEdit(as("a","PostToolUse"),root),/new: high/);
+  await beforeEdit(as("b","PreToolUse"),root);
+  await put(root,FILE,heavy+"\n");
+  assert.equal(await afterEdit(as("b","PostToolUse"),root),undefined,"The work was there before this session");
+  assert.equal(await beforeStop({hook_event_name:"Stop",session_id:"b"},root),undefined);
+  assert.match(await beforeStop({hook_event_name:"Stop",session_id:"a"},root),/\(1 high\)/);
 });
 test("rehearsal can be switched off",async t=>{
   const root=await game(t,{client:"print(1)"});

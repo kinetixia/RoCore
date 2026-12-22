@@ -25,6 +25,23 @@ export async function folder(root, dir, create = true) {
     }
     return current;
 }
+export const isSession = (v) => typeof v === "string" && /^[a-f0-9]{16}$/.test(v);
+export function sessionFile(kind, session) {
+    if (!isSession(session))
+        throw new Error("Unknown session.");
+    return `${kind}-${session}.json`;
+}
+/** Drop the files of sessions that ended long ago, and the shared ones from before 0.9.1. */
+export async function pruneSessions(root, now = Date.now()) {
+    const dir = await folder(root, "guard");
+    for (const name of await fs.readdir(dir)) {
+        if (!/^(?:watch|work|auto)(?:-[a-f0-9]{16})?\.json$/.test(name))
+            continue;
+        const file = path.join(dir, name), st = await fs.lstat(file).catch(() => null);
+        if (st?.isFile() && now - st.mtimeMs > 7 * 86_400_000)
+            await fs.unlink(file).catch(() => { });
+    }
+}
 export function nameOf(raw) {
     if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,47}$/.test(raw) || /^(con|prn|aux|nul|com\d|lpt\d|.*(?:secret|credential).*)$/i.test(raw)) {
         throw new Error("Use a short alphanumeric name with only optional dashes and underscores.");

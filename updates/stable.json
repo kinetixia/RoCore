@@ -1,17 +1,17 @@
 {
   "format": 1,
   "name": "rocore",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "files": [
     {
       "path": ".claude-plugin/marketplace.json",
       "bytes": 312,
-      "sha256": "3037fb1493680253e0e9d9c719e6e5c294ed1fc07d1cc3737633f04a1aca8ff7"
+      "sha256": "8ba8a6296b83577fcab2493488610e1c6c740281e99943ad552770f9875477e6"
     },
     {
       "path": ".claude-plugin/plugin.json",
       "bytes": 517,
-      "sha256": "a9b0c00aa66bbc733d6b7c9785f57c3dc48f94b47d706ee36d0d34c705c157ce"
+      "sha256": "dbd1fee17284c78daf85bcf815374e305196a65b55565a7d2e4ab6c9b1ca2cdf"
     },
     {
       "path": "LICENSE",
@@ -25,8 +25,8 @@
     },
     {
       "path": "dist/cli.js",
-      "bytes": 7395,
-      "sha256": "81e22265b3ee8439c75d9e417b8ef92d9952c874a58b5e50a8269afb204d591f"
+      "bytes": 7497,
+      "sha256": "1d82c6323ff2e9cc93fa37ef3889787d939c8b88c8843453bc5e1e51f574a673"
     },
     {
       "path": "dist/decision.js",
@@ -35,13 +35,13 @@
     },
     {
       "path": "dist/guard.js",
-      "bytes": 6783,
-      "sha256": "06d5cc00799ff751661aa7fa7674cde55a92fae80da5846f6a0a92d436da1257"
+      "bytes": 8176,
+      "sha256": "40e7930fe6ef77b9b4dd6098e17f23ac8a50e4de278011c03597329b562b963b"
     },
     {
       "path": "dist/hook.js",
-      "bytes": 9373,
-      "sha256": "11a92dd9d85d479b3e0072da24da801828bfedf90f97bee50483ff174b2ddd0a"
+      "bytes": 10063,
+      "sha256": "8566657fc07182910a601b13ad211aa519592ef5343caa6c7db9ad00333ccc2f"
     },
     {
       "path": "dist/kit.js",
@@ -135,8 +135,8 @@
     },
     {
       "path": "dist/server.js",
-      "bytes": 13353,
-      "sha256": "55d4feaf311a1245cfed8294ed42f0d97c9f453f1add2a3b8620ebeeff394914"
+      "bytes": 13405,
+      "sha256": "38c7fbf70a45b5352dd717b7d1bff7749cfa7bbcf4f880dc47e45399c4caf9fb"
     },
     {
       "path": "dist/sim/binary.js",
@@ -221,7 +221,7 @@
     {
       "path": "dist/types.js",
       "bytes": 313,
-      "sha256": "deaafd69aa1f018fbf473ea5efc7a4c92fb243f59b6ae26064d24b86cb09360e"
+      "sha256": "7cccd8c26d2eb9620aed007dc8f677c587b172851dd180b3e34059da22675bd8"
     },
     {
       "path": "dist/updates/manager.js",
@@ -235,8 +235,8 @@
     },
     {
       "path": "dist/util/fsSafe.js",
-      "bytes": 6495,
-      "sha256": "ee59a349775544a85db6739174657466168d2f64793b42a460f3307400fc7d66"
+      "bytes": 6972,
+      "sha256": "667f086b79506e427e2b42111d55147647f154653b503791e4b83874b16d0181"
     },
     {
       "path": "dist/util/ignore.js",
@@ -250,13 +250,13 @@
     },
     {
       "path": "dist/util/workspace.js",
-      "bytes": 2354,
-      "sha256": "aeb7d4c653561bfaa28c7313b4105f76fa60d64f93608977fd9c34a5382736fd"
+      "bytes": 3151,
+      "sha256": "751d30a2a82c1176a28150c85dd265c58bb98bd8165392cd2a5c3c01739eec31"
     },
     {
       "path": "dist/work.js",
-      "bytes": 5649,
-      "sha256": "d250bf881e4a4925304623b4c3b315bf70929bfa7284194413957e393f5c04ee"
+      "bytes": 6244,
+      "sha256": "677ac04c9d5e46153c836cc0a5a7a83b5dd880a3e766a33104e2d7792fd61129"
     },
     {
       "path": "kit/Cadence.luau",
@@ -301,7 +301,7 @@
     {
       "path": "package.json",
       "bytes": 897,
-      "sha256": "a0ceae723f05255cfb1a903e09a4f8a82c4dec51ab9c7a9e5ec17442774568e1"
+      "sha256": "d1ef66c7efa91b72e6a2b786340884d81ac87769a480e2ac34293575df37af59"
     },
     {
       "path": "skills/kit/SKILL.md",
@@ -310,8 +310,8 @@
     },
     {
       "path": "skills/optimize/SKILL.md",
-      "bytes": 4110,
-      "sha256": "dc7c00cbbac73870f7bc8997cd9ed7ec96d5551ba1f2d5363923b12bb78d3b84"
+      "bytes": 4268,
+      "sha256": "1e013e4af192730d47625e5cd6a5b61a88ca307772591854303e7e984dc2e0d1"
     },
     {
       "path": "skills/optimize/references/tune.md",
@@ -330,8 +330,8 @@
     },
     {
       "path": "skills/scan/SKILL.md",
-      "bytes": 3514,
-      "sha256": "1cfc66c14c2c73b1ab7c3b094c1df52703c4de14ebca2a0889157788b832217d"
+      "bytes": 3589,
+      "sha256": "5b1f817c343c5d4144028e474d1ade8d87940d7b28f27173032930e0e46bcf34"
     },
     {
       "path": "skills/updates/SKILL.md",

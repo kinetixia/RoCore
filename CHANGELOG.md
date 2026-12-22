@@ -1,5 +1,15 @@
 # Changes
 
+## 0.9.1
+
+Fixes for stability. Update PlayerMind to 0.20.1 at the same time.
+
+- **Every Claude session keeps its own files.** Two sessions in one project shared `watch.json`, `work.json` and the automatic reference `auto.json`, so one could erase the warnings of the other. Each has its own now. Files of sessions that ended more than a week ago are removed.
+- **A failed count is no longer a clean one.** When the simulated run gives no result, the earlier high warnings stay open, RoCore says that the last edit could not be counted, and the question at the end says so too. A script that broke, or a run that was cut short, doesn't clear a warning either.
+- `rocore_guard` takes a `session` and `guard` takes `--session CODE`, to see what one session brought in. The code is in RoCore's message. Without it the newest reference is used and named.
+- Saving a file is tried again when Windows briefly holds it, for example during a virus scan.
+- Rules are unchanged. Saved baselines and accepted checkpoints stay valid.
+
 ## 0.9.0
 
 - **RoCore counts how much work your code does, without Studio.** It runs the game's own Luau code in a simulated Roblox with one player and lists the busiest callbacks, regular spikes, repeated searches, busy remotes, steady streams of new instances and leaks. `/rocore:profile rehearse`, `rocore_rehearse` and `rocore rehearse` start it.

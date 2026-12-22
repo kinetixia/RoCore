@@ -4,10 +4,13 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { afterEdit, beforeEdit, beforeStop } from "../dist/hook.js";
 import { guard } from "../dist/guard.js";
+import { pruneSessions } from "../dist/util/workspace.js";
 import { makeRoot, put } from "../scripts/fixture.mjs";
 
+const idOf=session=>createHash("sha256").update(session).digest("hex").slice(0,16);
 const fast=(body,signal="Heartbeat")=>`rs.${signal}:Connect(function()\n${body}\nend)`;
 const event=(hook_event_name,file_path,extra={})=>({hook_event_name,session_id:"s1",tool_name:"Edit",tool_input:{file_path},...extra});
 const pre=(root,file,extra)=>beforeEdit(event("PreToolUse",file,extra),root);
@@ -60,7 +63,7 @@ test("an accepted checkpoint stays the reference and is never replaced",async t=
   await edit(root,"a.luau",BUSY);
   await edit(root,"a.luau",BUSY,{session_id:"s2"});
   assert.equal(await fs.readFile(file,"utf8"),saved);
-  await assert.rejects(fs.stat(path.join(root,".rocore/guard/auto.json")));
+  assert.deepEqual((await fs.readdir(path.join(root,".rocore/guard"))).filter(f=>f.startsWith("auto")),[]);
   assert.equal((await guard(root)).data.reference,"accepted");
 });
 test("other projects, files and tools are left alone",async t=>{
@@ -85,11 +88,47 @@ test("a Studio edit with repeated work asks for a check, and never opens Studio"
   await put(root,"Old.luau",HOT);
   assert.match(await edit(root,"New.luau",BUSY),/1 performance finding/);
 });
+test("parallel sessions keep their own reference, warnings and reminder",async t=>{
+  const root=await makeRoot(t), one={session_id:"s1"}, two={session_id:"s2"};
+  await put(root,"a.luau","return {}");
+  // Both sessions are open. The first one breaks something before the second one starts to edit.
+  assert.match(await edit(root,"a.luau",BUSY,one),/1 high/);
+  assert.equal(await edit(root,"b.luau","return {}",two),undefined,"The other session's finding is older than this one's first edit");
+  assert.equal(await edit(root,"c.luau","return {}",one),undefined,"Still told once, although the other session wrote its state in between");
+  assert.equal(await stop(root,two),undefined);
+  assert.match(await stop(root,one),new RegExp(`rocore_guard with session "${idOf("s1")}"`));
+  assert.equal(await stop(root,one),undefined);
+  // The report of each session compares with its own start.
+  assert.deepEqual((await guard(root,{session:idOf("s1")})).data.added.map(f=>f.file),["a.luau"]);
+  assert.deepEqual((await guard(root,{session:idOf("s2")})).data.added,[]);
+  assert.match((await guard(root)).text,/1 other session has its own reference/);
+  assert.doesNotMatch((await guard(root,{session:idOf("s1")})).text,/other session/);
+  await assert.rejects(guard(root,{session:"../accepted"}),/16-character/);
+});
+test("first edits at the same moment don't mix two sessions",async t=>{
+  const root=await makeRoot(t);
+  await put(root,"Old.luau",HOT);
+  await Promise.all(["s1","s2","s3"].map(session_id=>pre(root,"Old.luau",{session_id})));
+  await put(root,"New.luau",BUSY);
+  const said=await Promise.all(["s1","s2","s3"].map(session_id=>post(root,"New.luau",{session_id})));
+  for (const text of said) assert.match(text,/1 performance finding, 1 high/);
+  const files=await fs.readdir(path.join(root,".rocore/guard"));
+  for (const kind of ["watch","auto"]) assert.deepEqual(files.filter(f=>f.startsWith(kind)).sort(),["s1","s2","s3"].map(s=>`${kind}-${idOf(s)}.json`).sort());
+});
+test("files of old sessions are removed, everything else stays",async t=>{
+  const root=await makeRoot(t), dir=path.join(root,".rocore/guard");
+  const names=["accepted.json","watch.json","work.json","auto.json",`watch-${idOf("old")}.json`,`watch-${idOf("new")}.json`,"watch-mine.json"];
+  for (const name of names) await put(root,".rocore/guard/"+name,"{}");
+  const old=new Date(Date.now()-8*86_400_000);
+  for (const name of names) if (!name.includes(idOf("new"))) await fs.utimes(path.join(dir,name),old,old);
+  await pruneSessions(root);
+  assert.deepEqual((await fs.readdir(dir)).sort(),["accepted.json","watch-mine.json",`watch-${idOf("new")}.json`].sort());
+});
 test("a damaged state never blocks an edit",async t=>{
   const root=await makeRoot(t);
   for(const text of ["{","[]",'{"session":1}']) {
-    await put(root,".rocore/guard/watch.json",text);
-    await put(root,".rocore/guard/auto.json",text==="{"?"{}":text);
+    await put(root,`.rocore/guard/watch-${idOf("s1")}.json`,text);
+    await put(root,`.rocore/guard/auto-${idOf("s1")}.json`,text==="{"?"{}":text);
     await put(root,"a.luau","return {}");
     assert.equal(await edit(root,"a.luau","return {1}"),undefined);
   }

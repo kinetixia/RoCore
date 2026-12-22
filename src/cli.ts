@@ -36,12 +36,13 @@ const help = `RoCore ${VERSION} · Roblox performance tools
 Use --json and --root DIR on any command. Scan, compare and gate also take
 --mode opus|sonnet, --offset N, --limit 1..50, --file FILE.json with optional
 --compare B.json and --target HZ. Use --max-regression PERCENT with paired timings to check
-p95 drift (0..100). Scan, baseline, compare, gate and guard take --source folder|studio. Read imports from .rocore/imports/.`;
+p95 drift (0..100). Scan, baseline, compare, gate and guard take --source folder|studio.
+guard --session CODE uses the reference of one Claude Code session. Read imports from .rocore/imports/.`;
 
 const analysis = ["source","embedded","mode","domain","offset","limit","report","file","compare","target","severity","maxRegression"];
 const commands: Record<string,[number,number,string[]]> = {
   rehearse:[0,0,["place","fresh","report"]],
-  lab:[1,1,["report"]], guard:[0,0,["accept","embedded","source"]], studio:[0,1,["side","place","target","seconds"]], updates:[1,1,[]], init:[0,0,[]], scan:[0,0,analysis], baseline:[1,1,["mode","embedded","source"]], compare:[1,1,analysis], gate:[0,0,[...analysis,"baseline"]],
+  lab:[1,1,["report"]], guard:[0,0,["accept","embedded","source","session"]], studio:[0,1,["side","place","target","seconds"]], updates:[1,1,[]], init:[0,0,[]], scan:[0,0,analysis], baseline:[1,1,["mode","embedded","source"]], compare:[1,1,analysis], gate:[0,0,[...analysis,"baseline"]],
   explain:[0,1,[]],probe:[1,1,[]],profile:[1,1,["compare","target","report","maxRegression"]],
   kit:[0,1,["export"]],tune:[1,1,["apply","undo"]],
 };
@@ -76,7 +77,7 @@ export async function run(argv: string[]) {
     case "updates": result=await updateCommand(root,first!); break;
     case "rehearse": result=await rehearsal(root,{place:opts.place as string|undefined,fresh:opts.fresh===true,report:o.report}); break;
     case "lab": result=await lab(root,first!,o.report); break;
-    case "guard": result=await guard(root,{accept:opts.accept===true,embedded:o.embedded,source:o.source}); break;
+    case "guard": result=await guard(root,{accept:opts.accept===true,embedded:o.embedded,source:o.source,session:opts.session as string|undefined}); break;
     case "studio": result=await studio(root,{action:first,...opts}); break;
     case "init":
       await folder(root,"imports");

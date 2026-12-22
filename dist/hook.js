@@ -7,7 +7,7 @@ import { existsSync, realpathSync, promises as fs } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { guard, key, remember } from "./guard.js";
 import { isInside, readFileNoFollow, readJson, writeJsonAtomic } from "./util/fsSafe.js";
-import { folder, hash } from "./util/workspace.js";
+import { folder, hash, pruneSessions, sessionFile } from "./util/workspace.js";
 import { rule } from "./rules.js";
 import { countAfter, countBefore } from "./work.js";
 import { scriptFile } from "./scan/index.js";
@@ -15,16 +15,16 @@ import { newest } from "./updates/manager.js";
 const STUDIO_EDIT = /^mcp__.{1,100}__multi_edit$/;
 const REPEATED = /\b(?:Heartbeat|RenderStepped|Stepped|PreRender|PreAnimation|PreSimulation|PostSimulation|BindToRenderStep|GetPropertyChangedSignal|Touched|InputChanged|GetDescendants|FireAllClients|while|repeat|wait)\b/;
 const sessionOf = (e) => hash(typeof e.session_id === "string" ? e.session_id.slice(0, 200) : "").slice(0, 16);
-async function load(root) {
+async function load(root, id) {
     try {
-        const w = await readJson(path.join(await folder(root, "guard", false), "watch.json"), 4_000_000);
+        const w = await readJson(path.join(await folder(root, "guard", false), sessionFile("watch", id)), 4_000_000);
         return w && typeof w.session === "string" && Array.isArray(w.told) && Number.isSafeInteger(w.high) && (w.load === undefined || Number.isSafeInteger(w.load)) && typeof w.asked === "boolean" ? w : null;
     }
     catch {
         return null;
     }
 }
-const save = async (root, w) => writeJsonAtomic(path.join(await folder(root, "guard"), "watch.json"), w, false);
+const save = async (root, id, w) => writeJsonAtomic(path.join(await folder(root, "guard"), sessionFile("watch", id)), w, false);
 const fresh = (session) => ({ session, told: [], high: 0, asked: false });
 /** Lua is used outside Roblox too. Leave those projects alone. */
 async function roblox(root, name) {
@@ -57,10 +57,11 @@ export async function beforeEdit(event, root, signal) {
     if (!root || e?.hook_event_name !== "PreToolUse" || !await subject(e, root))
         return;
     const session = sessionOf(e);
-    if ((await load(root))?.session === session)
+    if ((await load(root, session))?.session === session)
         return;
-    await remember(root, undefined, signal);
-    await save(root, fresh(session));
+    await pruneSessions(root).catch(() => { });
+    await remember(root, session, undefined, signal);
+    await save(root, session, fresh(session));
     await countBefore(root, session, signal);
 }
 export async function afterEdit(event, root, signal) {
@@ -68,22 +69,22 @@ export async function afterEdit(event, root, signal) {
     if (!root || e?.hook_event_name !== "PostToolUse")
         return;
     const session = sessionOf(e);
-    let watch = await load(root);
+    let watch = await load(root, session);
     if (STUDIO_EDIT.test(e.tool_name ?? "")) {
         if (!REPEATED.test(JSON.stringify(e.tool_input ?? "")))
             return;
         // Without a reference for this session the next file edit still has to take one.
-        await save(root, { ...(watch ?? fresh("")), studio: true });
+        await save(root, session, { ...(watch ?? fresh("")), studio: true });
         return;
     }
     const name = await subject(e, root);
     if (!name)
         return;
     if (watch?.session !== session) {
-        await remember(root, name, signal);
+        await remember(root, session, name, signal);
         watch = { ...fresh(session), ...(watch?.studio ? { studio: true } : {}) };
     }
-    const d = (await guard(root, { source: "folder" }, signal)).data;
+    const d = (await guard(root, { source: "folder", session }, signal)).data;
     // Count repeats, so a second identical finding in the same callback is still news.
     const left = [...watch.told], keys = d.added.map(key);
     const news = d.added.filter((_, i) => { const n = left.indexOf(keys[i]); if (n < 0)
@@ -92,33 +93,36 @@ export async function afterEdit(event, root, signal) {
     const worth = news.filter(f => rule(f.rule).severity !== "low");
     const cleared = watch.high > 0 && d.high === 0;
     // The counts come from running the game. When that fails, the check of the code still stands.
-    const work = await countAfter(root, session, name, signal).catch(() => ({ text: undefined, high: watch.load ?? 0 }));
+    const was = watch.load ?? 0;
+    const work = await countAfter(root, session, name, was, signal).catch(() => ({ high: was, failed: true }));
     const incomplete = (d.partial || d.changedScope) && !watch.partial;
-    await save(root, { ...watch, told: keys.slice(0, 30000), high: d.high, load: work.high, asked: watch.asked && !high && work.high <= (watch.load ?? 0) && d.high + work.high > 0, ...(d.partial || d.changedScope ? { partial: true } : {}) });
+    const { unmeasured, ...rest } = watch;
+    await save(root, session, { ...rest, told: keys.slice(0, 30000), high: d.high, load: work.high, asked: watch.asked && !high && work.high <= was && d.high + work.high > 0, ...(d.partial || d.changedScope ? { partial: true } : {}), ...(work.failed ? { unmeasured: true } : {}) });
     const note = incomplete ? " Some files could not be compared, so this check is incomplete." : "";
-    const counted = work.text ? " " + work.text : "";
+    const uncounted = work.failed && !unmeasured ? `The work of this edit could not be counted, because the simulated run failed.${was ? ` The ${was} high from before ${was === 1 ? "stays" : "stay"} open.` : ""}` : undefined;
+    const said = work.text ?? uncounted, counted = said ? " " + said : "";
     if (worth.length) {
         const rules = [...new Set(worth.map(f => f.rule))];
-        return `RoCore: this edit brought in ${worth.length} performance finding${worth.length === 1 ? "" : "s"}, ${high} high (${rules.slice(0, 4).join(", ")}${rules.length > 4 ? ", ..." : ""}). rocore_guard shows where.${note}${counted}`;
+        return `RoCore: this edit brought in ${worth.length} performance finding${worth.length === 1 ? "" : "s"}, ${high} high (${rules.slice(0, 4).join(", ")}${rules.length > 4 ? ", ..." : ""}). rocore_guard with session "${session}" shows where.${note}${counted}`;
     }
-    return cleared ? `RoCore: the new high-priority findings are gone.${note}${counted}` : work.text ? `RoCore: ${work.text}${note}` : undefined;
+    return cleared ? `RoCore: the new high-priority findings are gone.${note}${counted}` : said ? `RoCore: ${said}${note}` : undefined;
 }
 /** Claude is about to finish. Ask once about what is still open. */
 export async function beforeStop(event, root) {
     const e = event;
     if (!root || e?.hook_event_name !== "Stop" || e.stop_hook_active === true)
         return;
-    const watch = await load(root);
+    const session = sessionOf(e), watch = await load(root, session);
     if (!watch)
         return;
-    const open = watch.session === sessionOf(e) && (watch.high > 0 || (watch.load ?? 0) > 0) && !watch.asked;
+    const open = watch.session === session && (watch.high > 0 || (watch.load ?? 0) > 0) && !watch.asked;
     if (!open && !watch.studio)
         return;
     const { studio, ...rest } = watch;
-    await save(root, { ...rest, asked: watch.asked || open });
+    await save(root, session, { ...rest, asked: watch.asked || open });
     return [
-        ...(open && watch.load ? [`These edits made the game do much more work in the simulated run (${watch.load} high). Call rocore_rehearse, read the code it points to and fix what belongs to this task. If the work is intended, tell the creator what it costs.`] : []),
-        ...(open && watch.high ? [`RoCore still sees ${watch.high} high-priority performance finding${watch.high === 1 ? "" : "s"} that these edits brought in. Call rocore_guard and read the code it points to. Fix what belongs to this task. If a finding is wrong or intended, tell the creator why.`] : []),
+        ...(open && watch.load ? [`These edits made the game do much more work in the simulated run (${watch.load} high${watch.unmeasured ? ", counted before the last edit, which could not be counted" : ""}). Call rocore_rehearse, read the code it points to and fix what belongs to this task. If the work is intended, tell the creator what it costs.`] : []),
+        ...(open && watch.high ? [`RoCore still sees ${watch.high} high-priority performance finding${watch.high === 1 ? "" : "s"} that these edits brought in. Call rocore_guard with session "${session}" and read the code it points to. Fix what belongs to this task. If a finding is wrong or intended, tell the creator why.`] : []),
         ...(studio ? ["Scripts with repeated work changed in Roblox Studio. Call rocore_scan with source studio and check the edited scripts. If Studio can't be reached, tell the creator that this check is missing."] : []),
     ].join(" ");
 }

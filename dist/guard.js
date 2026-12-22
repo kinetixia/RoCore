@@ -1,8 +1,9 @@
 import { decide, describe } from "./decision.js";
 import * as path from "node:path";
+import { promises as fs } from "node:fs";
 import { readProject } from "./studio/project.js";
 import { readJson, writeJsonAtomic } from "./util/fsSafe.js";
-import { folder, hash, label } from "./util/workspace.js";
+import { folder, hash, isSession, label, sessionFile } from "./util/workspace.js";
 import { RULE_SET } from "./types.js";
 import { rule } from "./rules.js";
 const limit = 16_000_000;
@@ -12,8 +13,9 @@ export function key(f) {
     // file must still be reviewed, even if rule totals have stayed constant.
     return hash(JSON.stringify([f.file, f.rule, f.side, f.context.replace(/^\d+ /, ""), f.via?.replace(/:\d+$/, "")]));
 }
-/** A creator's accepted checkpoint, or the automatic one from before the session's first edit. */
+/** A creator's accepted checkpoint, or the automatic one from before a session's first edit. */
 async function previous(root, name) {
+    const auto = name !== "accepted.json";
     let dir;
     try {
         dir = await folder(root, "guard", false);
@@ -27,7 +29,7 @@ async function previous(root, name) {
     if (!r)
         return null;
     // The next session replaces an automatic reference that this version can't use.
-    if (name === "auto.json" && r.version !== RULE_SET)
+    if (auto && r.version !== RULE_SET)
         return null;
     if (r.version !== RULE_SET || typeof r.embedded !== "boolean" || !digest(r.scope) ||
         !Array.isArray(r.keys) || r.keys.length > 30000 || !r.keys.every(digest) ||
@@ -38,8 +40,24 @@ async function previous(root, name) {
         throw new Error("Invalid or incompatible guard checkpoint. Review the project before accepting a new one.");
     return r;
 }
+/** The automatic reference of one session, or the newest one when nobody says which session asks. */
+async function automatic(root, session) {
+    if (session !== undefined)
+        return { prior: await previous(root, sessionFile("auto", session)), others: 0 };
+    const names = await folder(root, "guard", false).then(dir => fs.readdir(dir), () => []);
+    const found = [];
+    for (const name of names.filter(n => /^auto(?:-[a-f0-9]{16})?\.json$/.test(n))) {
+        // One damaged file must not hide the reference of another session.
+        const r = await previous(root, name).catch(() => null);
+        if (r?.at)
+            found.push(r);
+    }
+    found.sort((a, b) => b.at.localeCompare(a.at));
+    const recent = found.filter(r => Date.now() - Date.parse(r.at) < 86_400_000).length;
+    return { prior: found[0] ?? null, others: Math.max(0, recent - 1) };
+}
 /** Save what the project looks like before Claude's first edit. Findings in `except` stay new. */
-export async function remember(root, except, signal) {
+export async function remember(root, session, except, signal) {
     if (await previous(root, "accepted.json"))
         return;
     if (except)
@@ -50,12 +68,15 @@ export async function remember(root, except, signal) {
     if (Buffer.byteLength(JSON.stringify(reference)) > limit - 1)
         throw new Error("Checkpoint too large.");
     signal?.throwIfAborted();
-    await writeJsonAtomic(path.join(await folder(root, "guard"), "auto.json"), reference, false);
+    await writeJsonAtomic(path.join(await folder(root, "guard"), sessionFile("auto", session)), reference, false);
 }
 export async function guard(root, opts = {}, signal) {
+    if (opts.session !== undefined && !isSession(opts.session))
+        throw new Error("A session is the 16-character code from a RoCore message.");
     let prior = opts.accept ? null : await previous(root, "accepted.json");
+    let others = 0;
     if (!prior && !opts.accept && !opts.embedded && opts.source !== "studio")
-        prior = await previous(root, "auto.json");
+        ({ prior, others } = await automatic(root, opts.session));
     const embedded = opts.embedded ?? prior?.embedded ?? false;
     const { review, fingerprints, scope } = await readProject(root, { embedded, source: opts.source }, signal);
     signal?.throwIfAborted();
@@ -100,6 +121,7 @@ export async function guard(root, opts = {}, signal) {
         prior ? `${touched.length} added or edited · ${complete ? deleted.length : "unknown"} deleted · ${absent ?? "unknown"} findings gone`
             : "No checkpoint. Review current findings before running guard --accept.",
         ...(prior?.at ? [`Compared with the project before Claude's first edit, saved automatically ${prior.at.slice(0, 16).replace("T", " ")} UTC.`] : []),
+        ...(prior?.at && others ? [`${others} other session${others === 1 ? " has its" : "s have their"} own reference from the last day. This is the newest. Pass the session from a RoCore message to choose.`] : []),
         ...(changedScope ? ["Ignore rules, embedded coverage or the script source changed. Review scope before accepting."] : []),
         ...(added.length || !complete || review.frequencyNotes?.length ? [describe(decision, true)] : []),
         ...review.warnings.slice(0, 2),

@@ -140,9 +140,11 @@ The guard matches counts by file, rule, side, trigger and originating file, with
 
 ### Edits are checked by themselves
 
-In Claude Code, RoCore runs around Edit, Write and MultiEdit without any command. Before the first edit of a session it saves an automatic reference to `.rocore/guard/auto.json`. After an edit it reports findings that the reference doesn't have, each one once. When Claude is about to finish and a new high-priority finding is still open, RoCore asks once to look at it. The messages hold counts and rule names, never paths or code. `guard` then shows the locations and says which reference it used.
+In Claude Code, RoCore runs around Edit, Write and MultiEdit without any command. Before the first edit of a session it saves an automatic reference to `.rocore/guard/auto-<session>.json`. After an edit it reports findings that the reference doesn't have, each one once. When Claude is about to finish and a new high-priority finding is still open, RoCore asks once to look at it. The messages hold counts and rule names, never paths or code. `guard` then shows the locations and says which reference it used.
 
 - A checkpoint you accepted always comes first. RoCore never replaces it and saves no automatic reference next to it.
+- Every session has its own reference and its own counts. `guard --session CODE` compares with the session named in RoCore's message. Without it, the newest reference is used. Sessions still share the files on disk, so an edit from one can show up in the next check of the other. Files older than a week are removed.
+- When the simulated run fails, the edit isn't counted. RoCore says so and keeps the high warnings from before.
 - A new session starts from the project as it is then. Findings you left in an earlier session become part of the reference.
 - Scripts edited directly in Studio are not read by the hook. If such an edit touches loops, frame events or remotes to all players, RoCore asks Claude to scan Studio before finishing.
 - Edits from the shell or another editor are seen with the next edit made by Claude, or when you run a check.

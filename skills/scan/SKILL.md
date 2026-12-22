@@ -13,7 +13,7 @@ For a requested review of embedded Studio scripts use `embedded: true`. Source l
 
 ## Check a change
 
-RoCore watches edits by itself. It keeps the project from before the first edit of a session in `.rocore/guard/auto.json` and reports what later edits bring in. Call **rocore_guard** without arguments to see where. The result names its reference.
+RoCore watches edits by itself. It keeps the project from before the first edit of a session and reports what later edits bring in. Call **rocore_guard** with the `session` from its message to see where. Without it, the newest session is used, which can be another one in the same project. The result names its reference.
 
 Only use `accept: true` for a requested new checkpoint or an explicitly requested replacement. That saves a complete project reference in .rocore/guard and replaces any prior one. Review the current result before accepting. A checkpoint starts with the existing high findings allowed. Use named **rocore_baseline** for a separate historical snapshot.
 
