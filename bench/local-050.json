@@ -1,6 +1,6 @@
 {
-  "version": "0.9.1",
-  "node": "v22.24.0",
+  "version": "0.5.0",
+  "node": "v24.22.3",
   "platform": "linux-x64",
   "corpus": {
     "files": 1000,
@@ -10,27 +10,27 @@
   },
   "timings": {
     "uncached": {
-      "medianMs": 234.28,
+      "medianMs": 232.9,
       "roundsMs": [
-        218.29,
-        223,
-        224.84,
-        234.28,
-        260.12,
-        261.26,
-        261.61
+        226.38,
+        230.33,
+        231.88,
+        232.9,
+        243.45,
+        279.48,
+        292.21
       ]
     },
     "cached": {
-      "medianMs": 102.77,
+      "medianMs": 121.98,
       "roundsMs": [
-        75.51,
-        100.27,
-        100.36,
-        102.77,
-        103.82,
-        119.8,
-        142.21
+        115.42,
+        117,
+        117.55,
+        121.98,
+        127.86,
+        131.65,
+        165.87
       ]
     }
   },
@@ -38,6 +38,75 @@
   "expanded": {
     "hits": 60,
     "controlsFlagged": 0
+  },
+  "previous": {
+    "version": "0.4.0",
+    "expanded": {
+      "hits": 60,
+      "controlsFlagged": 0
+    },
+    "timings": {
+      "uncached": {
+        "current": {
+          "medianMs": 238.76,
+          "roundsMs": [
+            209.19,
+            226.97,
+            233.49,
+            238.47,
+            238.76,
+            244.67,
+            247.06,
+            259.14,
+            266.68
+          ]
+        },
+        "prior": {
+          "medianMs": 224.08,
+          "roundsMs": [
+            217.54,
+            221.7,
+            222.39,
+            223.07,
+            224.08,
+            242.61,
+            306.89,
+            319.98,
+            394
+          ]
+        }
+      },
+      "cached": {
+        "current": {
+          "medianMs": 116.84,
+          "roundsMs": [
+            105.06,
+            113.76,
+            113.92,
+            116.81,
+            116.84,
+            120.11,
+            122.37,
+            123.63,
+            194.22
+          ]
+        },
+        "prior": {
+          "medianMs": 116.2,
+          "roundsMs": [
+            95.73,
+            111.42,
+            114.05,
+            114.22,
+            116.2,
+            116.87,
+            117.3,
+            117.97,
+            118.55
+          ]
+        }
+      }
+    }
   },
   "estimates": {
     "method": "ceil(characters / 4), no tokenizer or billing data",
@@ -47,27 +116,27 @@
       "keywordLines": 1725
     },
     "plugin": {
-      "tools": 1880,
-      "autoTools": 956,
-      "refresh": 1164,
+      "tools": 1272,
+      "autoTools": 622,
+      "refresh": 830,
       "group": "code",
-      "skill": 1067,
+      "skill": 875,
       "flaggedFiles": 5904,
       "opus": {
         "firstPage": 342,
         "allPages": 751,
         "pages": 3,
-        "withCatalogSkillAndAllFlaggedFiles": 9602,
-        "withAutoSkillAndAllFlaggedFiles": 8678,
-        "withAutoAndFullRefresh": 9842
+        "withCatalogSkillAndAllFlaggedFiles": 8802,
+        "withAutoSkillAndAllFlaggedFiles": 8152,
+        "withAutoAndFullRefresh": 8982
       },
       "sonnet": {
         "firstPage": 204,
         "allPages": 777,
         "pages": 5,
-        "withCatalogSkillAndAllFlaggedFiles": 9628,
-        "withAutoSkillAndAllFlaggedFiles": 8704,
-        "withAutoAndFullRefresh": 9868
+        "withCatalogSkillAndAllFlaggedFiles": 8828,
+        "withAutoSkillAndAllFlaggedFiles": 8178,
+        "withAutoAndFullRefresh": 9008
       }
     }
   },
