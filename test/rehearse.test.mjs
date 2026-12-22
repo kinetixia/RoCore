@@ -77,6 +77,12 @@ test("an edit is judged by the work it adds, and undoing it is noticed",async t=
   assert.equal(await stop(root),undefined);
   assert.match(await edit(root,FILE,old),/back at|1 thing that stood out is gone/);
 });
+test("heavy work that git took back is not asked about",async t=>{
+  const root=await game(t,{client:"print(1)"}), old=await fs.readFile(path.join(root,FILE),"utf8");
+  assert.match(await edit(root,FILE,HEAD+"RunService.RenderStepped:Connect(function()\n\tfor i = 1, 31000 do local _ = i end\nend)"),/new: high/);
+  await put(root,FILE,old);
+  assert.equal(await stop(root),undefined);
+});
 test("a script that broke is not praised for doing less",async t=>{
   const root=await game(t,{client:"RunService.RenderStepped:Connect(function() for i = 1, 6000 do local _ = i end end)"});
   const said=await edit(root,FILE,HEAD+"local x = = 1");
@@ -181,11 +187,25 @@ end`;
   assert.equal(often.at.line,5);
   assert.deepEqual(await saves(120),[]);
 });
+test("a property the server changes all the time is counted, the same one on a client is not",async t=>{
+  const spin=(n,parts)=>`local all = {}
+for i = 1, ${parts} do local p = Instance.new("Part") p.Anchored = true p.Parent = workspace all[i] = p end
+while true do
+	task.wait(${n})
+	for _, p in all do p.CFrame *= CFrame.Angles(0, 0.1, 0) end
+end`;
+  const changes=async files=>(await work(await game(t,files))).loads.filter(l=>l.kind==="changes");
+  const [busy]=await changes({server:spin(0.1,20)});
+  assert.equal(busy.severity,"medium");
+  assert.equal(busy.at.line,6);
+  assert.deepEqual(await changes({server:spin(2,20)}),[]);
+  assert.deepEqual(await changes({client:spin(0.1,20)}),[]);
+});
 test("both plugins carry the same simulator",async()=>{
   const r=spawnSync(process.execPath,["sim/embed.mjs","--check"],{encoding:"utf8"});
   assert.equal(r.status,0,r.stderr);
   const h=createHash("sha256");
   for (const dir of ["sim","sim/native","sim/runtime","src/sim"]) for (const f of (await fs.readdir(dir,{withFileTypes:true})).filter(f=>f.isFile()).sort((a,b)=>a.name<b.name ? -1 : 1))
     h.update(f.name).update(await fs.readFile(path.join(dir,f.name)));
-  assert.equal(h.digest("hex").slice(0,16),"9256c1f40cdd5167");
+  assert.equal(h.digest("hex").slice(0,16),"faba2f98e1721c9a");
 });

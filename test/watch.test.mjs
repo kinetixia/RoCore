@@ -133,6 +133,17 @@ test("a damaged state never blocks an edit",async t=>{
     assert.equal(await edit(root,"a.luau","return {1}"),undefined);
   }
 });
+test("a finding that was undone outside the edit hooks is not asked about",async t=>{
+  const root=await makeRoot(t);
+  await put(root,"a.luau","return {}");
+  assert.match(await edit(root,"a.luau",BUSY),/1 high/);
+  // git checkout, or an editor
+  await put(root,"a.luau","return {}");
+  assert.equal(await stop(root),undefined);
+  await put(root,"a.luau","return {}");
+  assert.match(await edit(root,"a.luau",BUSY),/1 high/);
+  assert.match(await stop(root),/1 high-priority/);
+});
 test("the packaged hooks run the built script, and no skill brings hooks of its own",async t=>{
   const {hooks}=JSON.parse(await fs.readFile("hooks/hooks.json","utf8"));
   assert.deepEqual(Object.keys(hooks),["PreToolUse","PostToolUse","Stop"]);

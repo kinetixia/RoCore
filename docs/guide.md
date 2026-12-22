@@ -113,6 +113,7 @@ A simulated player joins, tries everything, stands still for 8 seconds while RoC
 | Searches such as GetDescendants | 6,000 instances per second | 60,000 |
 | New instances while the player stands still | 5 per second | 60 |
 | Messages of one remote | 20 per second or 5 kB | 60 per second or 50 kB |
+| Properties and attributes the server changes | 40 per second | 600 per second |
 | Connections, loops and instances that stay behind after a life or a visit | any | |
 
 - **A unit** is one round of a loop or one function call, also inside the simulated Roblox. Units compare code with code. They are not milliseconds. The limits are rules of thumb and weren't measured on devices.
@@ -184,7 +185,7 @@ node "$RC" tune src/client/Wake.client.luau --undo REVIEW_ID
 
 ## Coverage and limits
 
-RoCore checks 40 patterns across CPU, memory, networking, physics, rendering, storage and UI. `explain` lists every rule. It follows common frame signals, fast loops, named functions, direct module calls and simple Rojo paths. It can miss dynamic dispatch, wrapper libraries, aliases, timing hidden in helpers or metatables, interpolated expressions and complex Luau syntax. Unrelated methods sharing a Roblox API name may match. Static priority describes review order.
+RoCore checks 41 patterns across CPU, memory, networking, physics, rendering, storage and UI. `explain` lists every rule. It follows common frame signals, fast loops, named functions, direct module calls and simple Rojo paths. It can miss dynamic dispatch, wrapper libraries, aliases, timing hidden in helpers or metatables, interpolated expressions and complex Luau syntax. Unrelated methods sharing a Roblox API name may match. Static priority describes review order.
 
 - Scans `.lua` and `.luau` files with common Rojo `.project.json` mappings. With no project file it assumes the standard `src/client`, `src/server`, `src/shared` template for linking. Side labels come from filename suffixes.
 - Reads selected properties of saved places and models, `.rbxl`, `.rbxm`, `.rbxlx` and `.rbxmx`. Counts explicit properties and enabled emitters or lights. Disabled effects, runtime changes and visibility matter. Embedded scripts are counted by default. Pass `--embedded` on scan, baseline, compare, gate or guard to inspect inline source. Locations such as `Place.rbxlx#LocalScript-2:17` refer to the script index and line inside its source. Embedded scripts are analyzed individually. Rojo cross-module linking applies to standalone files. Do not mix two exports of the same scripts in a baseline. Binary files have no lines, so their scene findings point at line 1. Files compressed with Zstandard need Node.js 22.15 or newer.

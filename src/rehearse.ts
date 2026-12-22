@@ -11,7 +11,7 @@ import { folder, hash, label, saveReport } from "./util/workspace.js";
 import { render } from "./report.js";
 import type { Domain, Result, Severity } from "./types.js";
 
-export type LoadKind = "frame" | "spike" | "walk" | "create" | "traffic" | "path" | "tween" | "saves" | "leak";
+export type LoadKind = "frame" | "spike" | "walk" | "create" | "traffic" | "path" | "tween" | "saves" | "leak"|"changes";
 export interface Load {
   kind: LoadKind;
   /** Survives edits above the line. */
@@ -46,13 +46,13 @@ export interface Work {
 }
 export const LABELS: Record<LoadKind,string> = {
   frame:"heavy frame callback", spike:"regular spike", walk:"repeated search", create:"steady stream of new instances",
-  traffic:"busy remote", path:"repeated path search", tween:"steady stream of tweens", leak:"leak", saves:"too many saves",
+  traffic:"busy remote", path:"repeated path search", tween:"steady stream of tweens", leak:"leak", changes:"steady property changes", saves:"too many saves",
 };
 const FRAME = /^(?:event (?:RenderStepped|Heartbeat|Stepped|PreRender|PreAnimation|PreSimulation|PostSimulation)$|render step )/;
 export const number = (n: number) => n.toLocaleString("en-US",{maximumFractionDigits:n<10 ? 1 : 0});
 const seconds = (n: number) => `${Number(n.toFixed(n<2 ? 2 : 1))} s`;
 /** Where the limits lie is a rule of thumb. Nobody measured them on devices. */
-const limit = { frame:[5_000,30_000], spike:[20_000,150_000], walk:[6_000,60_000], create:[5,60], traffic:[20,60], bytes:[5_000,50_000], path:[4,20], tween:[30,120] } as const;
+const limit = { frame:[5_000,30_000], spike:[20_000,150_000], walk:[6_000,60_000], create:[5,60], traffic:[20,60], bytes:[5_000,50_000], path:[4,20], tween:[30,120], changes:[40,600] } as const;
 const over = (n: number, [medium, high]: readonly [number,number]): Severity | undefined => n>=high ? "high" : n>=medium ? "medium" : undefined;
 
 /** Turn the counts of a run into places, rates and what stands out. */
@@ -123,6 +123,12 @@ export function measure({raw, world, problems}: Pick<Rehearsal,"raw"|"world"|"pr
     if (s) add({kind:"traffic",severity:s,domain:"network",side:way==="up" ? "client" : "server",at:spot(where),
       title:`${remote.split(".").at(-1)} sends ${number(rate)} messages per second, about ${number(bytes/1000)} kB, with one player who stands still`,
       fix:"Send only what changed, a few times per second. For values that the next message replaces anyway, use an UnreliableRemoteEvent."},remote);
+  }
+  if (m) for (const [where,c] of Object.entries(m.changes ?? {})) {
+    const rate = c.n/m.seconds, s = over(rate,limit.changes);
+    if (s) add({kind:"changes",severity:s,domain:"network",side:"server",at:spot(where),
+      title:`The server changes ${label(c.what)} ${number(rate)} times per second, and every change goes to every player`,
+      fix:"Change it only when the value really differs, a few times per second at most. Let clients do movement and effects that nobody has to trust."});
   }
   // Roblox allows a server 60 writes per minute and 40 more for every player.
   for (const [where,n] of Object.entries(raw.writes ?? {})) {

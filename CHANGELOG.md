@@ -1,5 +1,15 @@
 # Changes
 
+## 0.12.0
+
+Update PlayerMind to 0.23.0 at the same time.
+
+- New rule `growing-table`: a table that gets longer on every frame or in an endless loop and is never emptied.
+- The rehearsal counts properties and attributes that the server changes all the time, because every change is sent to every player.
+- **No question about a finding that is already gone.** Before Claude is asked at the end, the project is scanned again. A change that was undone outside the editor, for example with git, no longer counts.
+- The shared simulator is the one from PlayerMind 0.23.0. Its player gets further in a game, so more of its work is counted.
+- Tested without Roblox Studio.
+
 ## 0.11.0
 
 Update PlayerMind to 0.22.0 at the same time.

@@ -31,8 +31,15 @@ for (const [id,body] of Object.entries(cases)) test(id + " requires fast context
   assert.deepEqual(analyze("while task.wait(2) do "+body+" end"),[]);
   assert.deepEqual(analyze("while task.wait(delaySeconds) do "+body+" end"),[]);
 });
+test("a table that only grows, and tables that are kept short",()=>{
+  const grow=(body,after="")=>analyze("local log = {}\n"+hot(body)+"\n"+after);
+  for (const body of ["table.insert(log, 1)","log[#log + 1] = 1","table.insert(log, 1) for _, v in ipairs(log) do f(v) end"]) assert.deepEqual(grow(body),["growing-table"],body);
+  for (const body of ["table.insert(log, 1) if #log > 60 then table.remove(log, 1) end","table.insert(log, 1) log = {}","local log = {} table.insert(log, 1)","table.insert(log, 1) log[1] = nil","table.insert(log, 1) send(log)"]) assert.deepEqual(grow(body),[],body);
+  assert.deepEqual(grow("table.insert(log, 1)","table.clear(log)"),[]);
+  assert.deepEqual(analyze("local log = {}\ntable.insert(log, 1)"),[]);
+});
 test("rule IDs have guidance and priorities",()=>{
-  assert.equal(Object.keys(rules).length,40);
+  assert.equal(Object.keys(rules).length,41);
   for (const id in rules) {
     const g=rule(id);
     assert.ok(g.change && g.verify && g.why && explain(id).text.includes(g.verify));

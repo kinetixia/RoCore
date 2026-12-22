@@ -46,6 +46,49 @@ const tickCalls = new Map(Object.entries({
 const constructors = new Map(Object.entries({
     Instance: "create", RaycastParams: "query-params", OverlapParams: "query-params",
 }));
+/** Script-level tables that get entries at the end and are never emptied, measured or handed on. */
+function growing(v, tokens) {
+    const found = new Set();
+    if (!tokens.some((t, i) => t.value === "insert" && v(i - 1) === "." || t.value === "#" && v(i + 2) === "+"))
+        return found;
+    for (let i = 0, depth = 0; i < tokens.length; i++) {
+        const t = tokens[i];
+        // `local a = if x then 1 else 2` has no end.
+        if (t.type === "keyword" && (["function", "do", "repeat"].includes(t.value) || t.value === "if" && !beforeValue.has(v(i - 1))))
+            depth++;
+        if (t.type === "keyword" && ["end", "until"].includes(t.value))
+            depth--;
+        if (!depth && t.value === "local" && tokens[i + 1]?.type === "name" && v(i + 2) === "=" && v(i + 3) === "{" && v(i + 4) === "}")
+            found.add(v(i + 1));
+    }
+    const seen = new Set();
+    for (let i = 0; i < tokens.length && found.size; i++) {
+        const name = v(i);
+        if (tokens[i].type !== "name" || !found.has(name) || v(i - 1) === "." || v(i - 1) === ":")
+            continue;
+        if (v(i - 1) === "local" && !seen.has(name)) {
+            seen.add(name);
+            continue;
+        }
+        if (v(i - 1) === "(" && v(i - 2) === "insert" && v(i - 3) === ".")
+            continue;
+        if (v(i - 1) === "#" && v(i - 2) === "[" && v(i - 3) === name && v(i + 1) === "+")
+            continue;
+        if (v(i - 1) === "in" || v(i - 1) === "(" && ["pairs", "ipairs"].includes(v(i - 2)) && v(i + 1) === ")")
+            continue;
+        if (v(i + 1) === "[") {
+            if (v(i + 2) === "#" && v(i + 3) === name && v(i + 4) === "+")
+                continue;
+            let j = i + 2, open = 1;
+            for (; j < tokens.length && open; j++)
+                open += v(j) === "[" ? 1 : v(j) === "]" ? -1 : 0;
+            if (v(j) !== "=")
+                continue;
+        }
+        found.delete(name);
+    }
+    return found;
+}
 function scope(kind, line, parent) {
     return { kind, line, parent, calls: [], sites: [] };
 }
@@ -79,6 +122,7 @@ export function parseScript(file, side, source) {
     const callbackParents = new Map();
     const expressions = new Map();
     let incomplete = false;
+    const grows = growing(val, tokens);
     const enter = (type, next, pending = false) => {
         if (blocks.length >= 192 || scopes.length >= 12000)
             throw new Error("Scope limit");
@@ -252,6 +296,8 @@ export function parseScript(file, side, source) {
             unit.continued = (unit.continued ?? 0) | unit.paths;
             unit.paths = 0;
         }
+        if (next === "[" && val(i + 2) === "#" && grows.has(v) && prev !== ".")
+            add("growing-table");
         if (v === "Text" && prev === "." && next === "=")
             add("ui-text");
         if (!identifier(i) || next !== "(" || prev === "function" ||
@@ -365,6 +411,8 @@ export function parseScript(file, side, source) {
             }
             if (owner === "table" && v === "clone")
                 add("table-copy");
+            if (owner === "table" && v === "insert" && grows.has(val(i + 2)))
+                add("growing-table");
             if (owner === "table" && v === "sort")
                 add("sort");
         }

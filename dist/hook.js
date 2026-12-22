@@ -107,17 +107,46 @@ export async function afterEdit(event, root, signal) {
     }
     return cleared ? `RoCore: the new high-priority findings are gone.${note}${counted}` : said ? `RoCore: ${said}${note}` : undefined;
 }
+/** Files also change without an edit hook, for example with git. Ask only about what is there now. */
+async function again(root, session, w, signal) {
+    let high = w.high, load = w.load ?? 0, told = w.told;
+    if (high) {
+        const d = await guard(root, { source: "folder", session }, signal).then(g => g.data, () => null);
+        // An incomplete check can't show that a finding is gone.
+        if (d && !d.partial && !d.changedScope) {
+            high = d.high;
+            told = d.added.map(key).slice(0, 30000);
+        }
+    }
+    let failed = w.unmeasured;
+    if (load) {
+        const c = await countAfter(root, session, "", load, signal).catch(() => null);
+        if (c && !c.failed) {
+            load = c.high;
+            failed = undefined;
+        }
+    }
+    const { unmeasured: _, ...rest } = w;
+    return { ...rest, told, high, ...(w.load === undefined ? {} : { load }), ...(failed ? { unmeasured: true } : {}) };
+}
 /** Claude is about to finish. Ask once about what is still open. */
-export async function beforeStop(event, root) {
+export async function beforeStop(event, root, signal) {
     const e = event;
     if (!root || e?.hook_event_name !== "Stop" || e.stop_hook_active === true)
         return;
-    const session = sessionOf(e), watch = await load(root, session);
-    if (!watch)
+    const session = sessionOf(e);
+    const stored = await load(root, session);
+    if (!stored)
         return;
+    let watch = stored;
+    if (watch.session === session && !watch.asked && (watch.high > 0 || (watch.load ?? 0) > 0))
+        watch = await again(root, session, watch, signal);
     const open = watch.session === session && (watch.high > 0 || (watch.load ?? 0) > 0) && !watch.asked;
-    if (!open && !watch.studio)
+    if (!open && !watch.studio) {
+        if (watch !== stored)
+            await save(root, session, watch);
         return;
+    }
     const { studio, ...rest } = watch;
     await save(root, session, { ...rest, asked: watch.asked || open });
     return [
@@ -147,7 +176,7 @@ export async function main() {
         return;
     }
     if (e?.hook_event_name === "Stop") {
-        const reason = await beforeStop(e, root).catch(() => undefined);
+        const reason = await beforeStop(e, root, signal).catch(() => undefined);
         if (reason)
             console.log(JSON.stringify({ decision: "block", reason }));
         return;
