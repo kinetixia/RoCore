@@ -11,7 +11,7 @@ import { folder, hash, label, saveReport } from "./util/workspace.js";
 import { render } from "./report.js";
 import type { Domain, Result, Severity } from "./types.js";
 
-export type LoadKind = "frame" | "spike" | "walk" | "create" | "traffic" | "path" | "tween" | "leak";
+export type LoadKind = "frame" | "spike" | "walk" | "create" | "traffic" | "path" | "tween" | "saves" | "leak";
 export interface Load {
   kind: LoadKind;
   /** Survives edits above the line. */
@@ -46,7 +46,7 @@ export interface Work {
 }
 export const LABELS: Record<LoadKind,string> = {
   frame:"heavy frame callback", spike:"regular spike", walk:"repeated search", create:"steady stream of new instances",
-  traffic:"busy remote", path:"repeated path search", tween:"steady stream of tweens", leak:"leak",
+  traffic:"busy remote", path:"repeated path search", tween:"steady stream of tweens", leak:"leak", saves:"too many saves",
 };
 const FRAME = /^(?:event (?:RenderStepped|Heartbeat|Stepped|PreRender|PreAnimation|PreSimulation|PostSimulation)$|render step )/;
 export const number = (n: number) => n.toLocaleString("en-US",{maximumFractionDigits:n<10 ? 1 : 0});
@@ -123,6 +123,13 @@ export function measure({raw, world, problems}: Pick<Rehearsal,"raw"|"world"|"pr
     if (s) add({kind:"traffic",severity:s,domain:"network",side:way==="up" ? "client" : "server",at:spot(where),
       title:`${remote.split(".").at(-1)} sends ${number(rate)} messages per second, about ${number(bytes/1000)} kB, with one player who stands still`,
       fix:"Send only what changed, a few times per second. For values that the next message replaces anyway, use an UnreliableRemoteEvent."},remote);
+  }
+  // Roblox allows a server 60 writes per minute and 40 more for every player.
+  for (const [where,n] of Object.entries(raw.writes ?? {})) {
+    const perMinute = n*.6;
+    if (where!=="?" && perMinute>20) add({kind:"saves",severity:perMinute>40 ? "high" : "medium",domain:"storage",side:"server",at:spot(where),
+      title:`${number(perMinute)} data store writes per minute for one player who stands still`,
+      fix:"Save when the player leaves, when the server closes and every minute or two. Roblox allows a server 60 writes per minute plus 40 per player and drops what comes on top."});
   }
   for (const p of problems) if (p.kind==="leak" && p.at) loads.push({kind:"leak",key:p.key,severity:p.severity==="low" ? "low" : "medium",domain:"memory",side:p.side,at:p.at,title:p.title,fix:p.fix});
   const rank = {high:0,medium:1,low:2};

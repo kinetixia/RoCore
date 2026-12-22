@@ -10,7 +10,7 @@ import { folder, hash, label, saveReport } from "./util/workspace.js";
 import { render } from "./report.js";
 export const LABELS = {
     frame: "heavy frame callback", spike: "regular spike", walk: "repeated search", create: "steady stream of new instances",
-    traffic: "busy remote", path: "repeated path search", tween: "steady stream of tweens", leak: "leak",
+    traffic: "busy remote", path: "repeated path search", tween: "steady stream of tweens", leak: "leak", saves: "too many saves",
 };
 const FRAME = /^(?:event (?:RenderStepped|Heartbeat|Stepped|PreRender|PreAnimation|PreSimulation|PostSimulation)$|render step )/;
 export const number = (n) => n.toLocaleString("en-US", { maximumFractionDigits: n < 10 ? 1 : 0 });
@@ -104,6 +104,14 @@ export function measure({ raw, world, problems }) {
                     title: `${remote.split(".").at(-1)} sends ${number(rate)} messages per second, about ${number(bytes / 1000)} kB, with one player who stands still`,
                     fix: "Send only what changed, a few times per second. For values that the next message replaces anyway, use an UnreliableRemoteEvent." }, remote);
         }
+    // Roblox allows a server 60 writes per minute and 40 more for every player.
+    for (const [where, n] of Object.entries(raw.writes ?? {})) {
+        const perMinute = n * .6;
+        if (where !== "?" && perMinute > 20)
+            add({ kind: "saves", severity: perMinute > 40 ? "high" : "medium", domain: "storage", side: "server", at: spot(where),
+                title: `${number(perMinute)} data store writes per minute for one player who stands still`,
+                fix: "Save when the player leaves, when the server closes and every minute or two. Roblox allows a server 60 writes per minute plus 40 per player and drops what comes on top." });
+    }
     for (const p of problems)
         if (p.kind === "leak" && p.at)
             loads.push({ kind: "leak", key: p.key, severity: p.severity === "low" ? "low" : "medium", domain: "memory", side: p.side, at: p.at, title: p.title, fix: p.fix });

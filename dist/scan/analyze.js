@@ -1,6 +1,6 @@
 import { callbackFacts } from "./callbacks.js";
 import { localFacts, signal } from "./patterns.js";
-import { tokenize } from "./lexer.js";
+import { beforeValue, tokenize } from "./lexer.js";
 import { label } from "../util/workspace.js";
 // Reachable paths on a back edge. A slow wait dominates earlier waits on the
 // same path only. Joining branches is a set union, so nesting stays linear.
@@ -166,7 +166,7 @@ export function parseScript(file, side, source) {
         if (v === "if") {
             const depth = blocks.length;
             const nested = (prev === "then" || prev === "else") && (expressions.get(depth) ?? 0) > 0;
-            if (nested || ["=", "return", "(", ",", "{", "and", "or", "+=", "-=", "..="].includes(prev)) {
+            if (nested || beforeValue.has(prev)) {
                 expressions.set(depth, (expressions.get(depth) ?? 0) + 1);
             }
             else {
@@ -343,6 +343,8 @@ export function parseScript(file, side, source) {
             const id = v === "GetAsync" && (service === "HttpService" || (owner === ")" && stringAt(i - 3) === "HttpService")) ? "http" : tickCalls.get(v);
             if (id)
                 add(id, id === "scan-physics" || id === "batch-pivot");
+            if (/^GetPart(?:sInPart|BoundsInBox|BoundsInRadius)$/.test(v))
+                add("zone-check");
             if (["FindFirstChild", "FindFirstChildWhichIsA"].includes(v) && val(i + 3) === "," && val(i + 4) === "true")
                 add("find-deep");
             if (v === "PreloadAsync" && val(i + 3) === ":" && val(i + 4) === "GetDescendants")
@@ -522,7 +524,7 @@ export function auditScripts(scripts, instances, notes = [], timers = []) {
         const { s, u } = v;
         const via = label(v.origin) + ":" + v.line;
         for (const site of u.sites) {
-            if (site.id === "preload-all" || site.id === "legacy-wait" || (site.batch && !v.batch))
+            if (site.id === "preload-all" || site.id === "legacy-wait" || (site.batch && !v.batch) || (site.id === "zone-check" && v.batch))
                 continue;
             emit(s, site.id, site.line, v.trigger + (v.batch ? " in iteration" : ""), via, v);
         }

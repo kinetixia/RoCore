@@ -32,7 +32,7 @@ for (const [id,body] of Object.entries(cases)) test(id + " requires fast context
   assert.deepEqual(analyze("while task.wait(delaySeconds) do "+body+" end"),[]);
 });
 test("rule IDs have guidance and priorities",()=>{
-  assert.equal(Object.keys(rules).length,39);
+  assert.equal(Object.keys(rules).length,40);
   for (const id in rules) {
     const g=rule(id);
     assert.ok(g.change && g.verify && g.why && explain(id).text.includes(g.verify));
@@ -148,7 +148,7 @@ test("partial and invalid inputs, cancellation",async t=>{
   await assert.rejects(scan(root,AbortSignal.abort()),/abort/i);
 });
 test("a spatial query used as a loop initializer is outside the repeated batch",()=>{
-  assert.deepEqual(analyze(hot("for _,h in ipairs(workspace:GetPartsInPart(p)) do record(h) end")),[]);
+  assert.deepEqual(analyze(hot("for _,h in ipairs(workspace:GetPartsInPart(p)) do record(h) end")),["zone-check"]);
   assert.deepEqual(analyze(hot("for _,p in ipairs(list) do workspace:GetPartsInPart(p) end")),["scan-physics"]);
 });
 test("deep ordinary paths preserve module linking and redact key-shaped segments",async t=>{

@@ -47,3 +47,14 @@ test("service identity distinguishes custom and potential frame signals",()=>{
   assert.deepEqual(fake.rows,[]);
   assert.match(fake.notes[0],/custom signal/);
 });
+test("a zone searched on every frame is a hint, a slower or grouped search isn't",()=>{
+  const rows=code=>check(code).rows.filter(f=>f.rule==="zone-check").length;
+  assert.deepEqual(rows("while task.wait() do for _, hit in workspace:GetPartsInPart(zone) do print(hit) end end"),1);
+  assert.deepEqual(rows("while task.wait(0.5) do for _, hit in workspace:GetPartsInPart(zone) do print(hit) end end"),0);
+});
+test("1 / 5 is a pause like 0.2, and if can be a value",()=>{
+  const timed=step=>"local STEP = "+step+"\nlocal acc = 0\nRunService.Heartbeat:Connect(function(dt) acc += dt if acc < STEP then return end acc = 0 "+walk+" end)";
+  assert.deepEqual(check(timed("1 / 5")).rows.map(f=>f.rule),check(timed("0.2")).rows.map(f=>f.rule));
+  assert.notDeepEqual(check(timed("1 / 60")).rows.map(f=>f.rule),check(timed("0.2")).rows.map(f=>f.rule));
+  check("local a = { x = if ready then 1 else 2, y = f(if ready then 3 else 4) }\nlocal function g() return if a then 1 elseif b then 2 else 3 end");
+});

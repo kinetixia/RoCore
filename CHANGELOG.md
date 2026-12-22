@@ -1,5 +1,17 @@
 # Changes
 
+## 0.11.0
+
+Update PlayerMind to 0.22.0 at the same time.
+
+- **Too many saves are counted.** More than 20 data store writes per minute for one player who stands still is reported, more than 40 as high.
+- New low hint `zone-check`: a zone is searched on every frame. It can show up as new against a saved baseline.
+- **`1 / 5` counts as a pause like `0.2`.** A callback that works five times per second was reported as if it worked on every frame.
+- Scripts with `if a then b else c` as a value inside a call or a table are read to the end. Before, the scan could call their blocks unbalanced and leave them out.
+- The simulated player uses things again and again, so work and leaks that only appear while playing are counted.
+- A saved map next to a project one folder down is read with it. A long file path is no longer hidden as if it were a key.
+- The shared simulator is the one from PlayerMind 0.22.0.
+
 ## 0.10.0
 
 Update PlayerMind to 0.21.0 at the same time.

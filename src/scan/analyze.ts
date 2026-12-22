@@ -1,7 +1,7 @@
 import { callbackFacts } from "./callbacks.js";
 import { localFacts, signal } from "./patterns.js";
 import type { Finding, Side, Timer } from "../types.js";
-import { tokenize, type Token } from "./lexer.js";
+import { beforeValue, tokenize, type Token } from "./lexer.js";
 import { label } from "../util/workspace.js";
 
 type Call = { name: string; object?: string; line: number };
@@ -181,7 +181,7 @@ export function parseScript(file: string, side: Side, source: string): Script {
     if (v === "if") {
       const depth = blocks.length;
       const nested = (prev === "then" || prev === "else") && (expressions.get(depth) ?? 0) > 0;
-      if (nested || ["=", "return", "(", ",", "{", "and", "or", "+=", "-=", "..="].includes(prev)) {
+      if (nested || beforeValue.has(prev)) {
         expressions.set(depth, (expressions.get(depth) ?? 0) + 1);
       } else {
         const gate = unit.delta && blockAtToken?.type === "function" ? locals?.gate(i,unit.delta,depth) : undefined;
@@ -324,6 +324,7 @@ export function parseScript(file: string, side: Side, source: string): Script {
       const service = services.get(owner) ?? owner;
       const id = v === "GetAsync" && (service === "HttpService" || (owner === ")" && stringAt(i-3) === "HttpService")) ? "http" : tickCalls.get(v);
       if (id) add(id, id === "scan-physics" || id === "batch-pivot");
+      if (/^GetPart(?:sInPart|BoundsInBox|BoundsInRadius)$/.test(v)) add("zone-check");
       if (["FindFirstChild","FindFirstChildWhichIsA"].includes(v) && val(i+3) === "," && val(i+4) === "true") add("find-deep");
       if (v === "PreloadAsync" && val(i + 3) === ":" && val(i + 4) === "GetDescendants") add("preload-all");
       if (v === "Create" && /tween/i.test(services.get(owner) ?? owner)) add("tween");
@@ -464,7 +465,7 @@ export function auditScripts(scripts: Script[], instances: Map<string, Script | 
     const { s, u } = v;
     const via = label(v.origin) + ":" + v.line;
     for (const site of u.sites) {
-      if (site.id === "preload-all" || site.id === "legacy-wait" || (site.batch && !v.batch)) continue;
+      if (site.id === "preload-all" || site.id === "legacy-wait" || (site.batch && !v.batch) || (site.id === "zone-check" && v.batch)) continue;
       emit(s, site.id, site.line, v.trigger + (v.batch ? " in iteration" : ""), via, v);
     }
     for (const child of edges.get(u) ?? []) schedule({ ...v, u: child, batch: v.batch || child.kind === "for" });

@@ -169,11 +169,23 @@ test("a run by PlayerMind is used, and a linked data folder is refused",async t=
   await assert.rejects(play(linked),/real folders/);
   assert.deepEqual(await fs.readdir(other),[]);
 });
+test("saving every second is counted, saving every two minutes is fine",async t=>{
+  const every=n=>`local store = game:GetService("DataStoreService"):GetDataStore("A")
+while true do
+	task.wait(${n})
+	for _, player in game.Players:GetPlayers() do pcall(store.SetAsync, store, player.UserId, { Coins = 1 }) end
+end`;
+  const saves=async n=>(await work(await game(t,{server:every(n)}))).loads.filter(l=>l.kind==="saves");
+  const [often]=await saves(1);
+  assert.equal(often.severity,"high");
+  assert.equal(often.at.line,5);
+  assert.deepEqual(await saves(120),[]);
+});
 test("both plugins carry the same simulator",async()=>{
   const r=spawnSync(process.execPath,["sim/embed.mjs","--check"],{encoding:"utf8"});
   assert.equal(r.status,0,r.stderr);
   const h=createHash("sha256");
   for (const dir of ["sim","sim/native","sim/runtime","src/sim"]) for (const f of (await fs.readdir(dir,{withFileTypes:true})).filter(f=>f.isFile()).sort((a,b)=>a.name<b.name ? -1 : 1))
     h.update(f.name).update(await fs.readFile(path.join(dir,f.name)));
-  assert.equal(h.digest("hex").slice(0,16),"3354f8588c788b5f");
+  assert.equal(h.digest("hex").slice(0,16),"9256c1f40cdd5167");
 });

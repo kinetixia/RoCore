@@ -41,12 +41,20 @@ export function localFacts(tokens: Token[], v: (i: number) => string) {
     }
   }
   const lookup = (key: string) => writes.get(key) === 1 && !invalid.has(key) ? facts.get(key) : undefined;
+  /** 0.2, and 1 / 5 as people write it for a number of times per second */
+  const constant = (i: number) => {
+    const a = numeric(i), b = numeric(i+2);
+    if (a === undefined || boundary(i+1)) return a;
+    if (b === undefined || !boundary(i+3)) return undefined;
+    const result = v(i+1) === "/" ? a/b : v(i+1) === "*" ? a*b : NaN;
+    return Number.isFinite(result) ? result : undefined;
+  };
   function declare(i: number, depth: number) {
     const key = v(i+1);
     if (invalid.has(key)) return;
-    const value = numeric(i+3);
+    const value = constant(i+3);
     const fact: Fact = {depth};
-    if (value !== undefined && boundary(i+4)) fact.numeric = value;
+    if (value !== undefined) fact.numeric = value;
     else if (id(i+3) && v(i+4) === "." && boundary(i+6)) {
       const field = v(i+5);
       if (signal.test(field)) fact.event = field;
