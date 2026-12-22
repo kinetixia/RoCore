@@ -66,7 +66,7 @@ Nie musisz znać żadnych poleceń. Poproś Claude o zmianę w grze, a RoCore po
 
 1. Przed pierwszą edycją w sesji zapamiętuje, które wolne miejsca były w kodzie już wcześniej.
 2. Po każdej edycji zgłasza tylko to, co ta edycja dodała. Gdy nie ma nic nowego, milczy.
-3. Uruchamia też kod gry w [symulowanym Robloksie](guide.md#count-the-work-without-studio), bez Studio, i porównuje pracę na klatkę, regularne przycięcia, ruch sieciowy i wycieki z początkiem sesji.
+3. Uruchamia też kod gry w symulowanym Robloksie, bez Studio, i porównuje pracę na klatkę, regularne przycięcia, ruch sieciowy i wycieki z początkiem sesji.
 4. Jeśli przy końcu pracy zostaje nowy problem o wysokim priorytecie, raz prosi Claude, żeby go sprawdził.
 
 Czyta przy tym tylko pliki na dysku i nie zmienia kodu. Wyłączysz to przez `ROCORE_GUARD=off`.
@@ -75,11 +75,13 @@ Czyta przy tym tylko pliki na dysku i nie zmienia kodu. Wyłączysz to przez `RO
 
 Przydają się tylko wtedy, gdy chcesz mieć pewność.
 
-- `/rocore:optimize` mówi, od czego zacząć, gdy gra się zacina.
-- `/rocore:scan` znajduje to, co się powtarza, i to, co dodały edycje.
-- `/rocore:profile rehearse` pokazuje najbardziej zajęty kod, bez Studio.
-- `/rocore:profile` mierzy, czy gra działa szybciej niż przedtem.
-- `/rocore:kit` daje gotowe moduły, na przykład pulę obiektów.
+| Polecenie | Po co |
+| --- | --- |
+| `/rocore:optimize` | Od czego zacząć, gdy gra się zacina |
+| `/rocore:scan` | Co się powtarza i co dodały edycje |
+| `/rocore:profile rehearse` | Najbardziej zajęty kod, bez Studio |
+| `/rocore:profile` | Czy jest szybciej niż przedtem |
+| `/rocore:kit` | Gotowe moduły, np. pula obiektów |
 
 Możesz też opisać problem własnymi słowami.
 
@@ -111,7 +113,14 @@ Do sprawdzenia skryptów osadzonych w plikach `.rbxlx` i `.rbxmx` użyj `scan --
 
 ## Razem z PlayerMind
 
-<p><a href="https://github.com/kinetixia/PlayerMind/blob/main/docs/START-PL.md"><img src="images/together.webp" width="100%" alt="Klockowy gracz idzie z różowej płyty z literami PM na żółtą z literami RO, gdzie jeden słupek klatki jest dużo wyższy od reszty"></a></p>
+<p>
+<a href="https://github.com/kinetixia/PlayerMind/blob/main/docs/START-PL.md">
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="images/together-still.webp">
+  <img src="images/together.webp" width="100%" alt="Klockowy gracz rusza spod słupków klatek na żółtej płycie RoCore, przeskakuje na różową płytę PlayerMind i dochodzi do zielonej flagi">
+</picture>
+</a>
+</p>
 
 PlayerMind przechodzi w Studio wybraną ścieżkę gracza. RoCore sam znajduje ten test i dopisuje do niego pomiar płynności, więc widać, przy którym kroku gra zwalnia. Bez Studio obie wtyczki korzystają z jednego symulowanego przebiegu po każdej edycji: PlayerMind mówi, co się zepsuło, a RoCore, co zaczęło bardziej obciążać grę. Połączenie ze Studio było na razie sprawdzane tylko na symulacji.
 

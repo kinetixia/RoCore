@@ -86,7 +86,7 @@ You don't need a command. Ask Claude to change your game, and RoCore compares th
 
 1. Before the first edit of a session it remembers which slow spots were already there.
 2. After each edit it reports only what that edit brought in. It stays quiet when there is nothing new.
-3. It also runs your game's code in a [simulated Roblox](docs/guide.md#count-the-work-without-studio) and compares the work per frame, regular spikes, network traffic and leaks with the start of the session.
+3. It also runs your game's code in a simulated Roblox and compares the work per frame, regular spikes, network traffic and leaks with the start of the session.
 4. If a high-priority finding is still open when Claude wants to finish, RoCore asks it once to look at the code.
 
 This works on local files only and never changes your code. It doesn't touch projects without Roblox files. Set `ROCORE_GUARD=off` to turn it off.
@@ -95,14 +95,16 @@ This works on local files only and never changes your code. It doesn't touch pro
 
 You only need these when you want to be sure.
 
-- `/rocore:optimize` tells you where to start when the game stutters.
-- `/rocore:scan` finds work that repeats and what your edits added.
-- `/rocore:profile rehearse` shows the busiest code without Studio.
-- `/rocore:profile` measures if the game is faster than before.
-- `/rocore:kit` gives you ready modules, such as an object pool.
-- `/rocore:updates` explains how your copy gets new versions.
+| Command | What it checks |
+| --- | --- |
+| `/rocore:optimize` | Where to start when the game stutters |
+| `/rocore:scan` | Work that repeats, and what your edits added |
+| `/rocore:profile rehearse` | The busiest code, without Studio |
+| `/rocore:profile` | Is it faster than before |
+| `/rocore:kit` | Ready modules, such as an object pool |
+| `/rocore:updates` | How your copy gets new versions |
 
-[Full command guide](docs/guide.md#pick-a-command) · [Terminal workflow](docs/guide.md#try-it-without-claude) · [Coverage and limits](docs/guide.md#coverage-and-limits)
+[Full command guide](docs/guide.md#pick-a-command) · [Simulated run](docs/guide.md#count-the-work-without-studio) · [Terminal workflow](docs/guide.md#try-it-without-claude) · [Coverage and limits](docs/guide.md#coverage-and-limits)
 
 ## Reading a result
 
@@ -113,7 +115,14 @@ You only need these when you want to be sure.
 
 ## Together with PlayerMind
 
-<p><a href="https://github.com/kinetixia/PlayerMind"><img src="docs/images/together.webp" width="100%" alt="A blocky player walks from a pink plate with the letters PM to a yellow plate with the letters RO, where one frame bar is much taller than the rest"></a></p>
+<p>
+<a href="https://github.com/kinetixia/PlayerMind">
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/together-still.webp">
+  <img src="docs/images/together.webp" width="100%" alt="A blocky player walks from the frame bars on the yellow RoCore plate, hops over the seam and reaches a green flag on the pink PlayerMind plate">
+</picture>
+</a>
+</p>
 
 PlayerMind plays a journey in Studio and checks whether a player can finish it. With both plugins installed, RoCore finds that run by itself and adds frame timing to it. You see which step of the game was slow, on which device and with how many players. Without Studio both plugins share one simulated run after each edit: PlayerMind says what broke, RoCore says what got heavier. Each plugin also works alone.
 
