@@ -18,29 +18,40 @@ Rdzeń na obrazku bije za często i słupki klatek za nim skaczą. Gdy pracy jes
 
 ## Instalacja
 
-Zainstaluj **Node.js 20 lub nowszy**. Otwórz **Claude Code** w folderze projektu Roblox. Jeśli skrypty masz tylko w Studio, nie musisz ich eksportować. Otwórz grę w Studio, wejdź w **Assistant > ... > Settings > MCP Servers** i włącz **Enable Studio as MCP server**. W projekcie Rojo wtyczka wykorzysta mapowanie plików do śledzenia wywołań między skryptami.
+Potrzebujesz **Node.js 20 lub nowszego** i **Claude Code**. Otwórz w nim folder projektu Roblox i wpisz po kolei te dwie komendy.
 
 ```text
 /plugin marketplace add kinetixia/RoCore
 /plugin install rocore@rocore
 ```
 
-Uruchom Claude Code ponownie i wpisz **`/rocore:scan`**. Przy każdym istotnym wyniku zobaczysz miejsce w kodzie i wskazówkę, co sprawdzić. Sam skan pozostawia kod gry bez zmian.
+Uruchom Claude Code ponownie i wpisz **`/rocore:scan`**. Na górze listy są miejsca, które warto sprawdzić najpierw, z plikiem, wywołującym je zdarzeniem i kolejnym krokiem. Skan nie zmienia kodu gry. Poproś o raport HTML, a znajdziesz go w pliku `.rocore/reports/latest.html`.
 
-Poproś o raport HTML, a znajdziesz go w pliku `.rocore/reports/latest.html`. Jeśli wtyczka się nie uruchamia, wpisz `/mcp` i sprawdź połączenie z `rocore`.
+Skrypty masz tylko w Studio? Nie musisz ich eksportować. Otwórz grę, wejdź w **Assistant > ... > Settings > MCP Servers** i włącz **Enable Studio as MCP server**.
+
+Jeśli wtyczka się nie uruchamia, wpisz `/mcp` i sprawdź połączenie z `rocore`.
 
 ## Przykład
 
 **Dlaczego radar przeszukuje całą wyspę w każdej klatce?**
 
-W [Beacon Island](../examples/README.md) RoCore wskazuje [linię 8 skryptu klienta](../examples/island/src/client/Radar.client.luau#L8). Zdarzenie `PreRender` uruchamia funkcję, która [przegląda wszystkie obiekty świata](../examples/island/src/shared/Radar.luau#L5) w poszukiwaniu najbliższego nadajnika. Klient wysyła też kierunek kamery w każdej klatce.
+To wynik RoCore dla [Beacon Island](../examples/README.md), małej przykładowej gry. Wszystkie trzy operacje uruchamia jedno zdarzenie w [Radar.client.luau](../examples/island/src/client/Radar.client.luau#L8). Funkcja w [Radar.luau](../examples/island/src/shared/Radar.luau#L5) przegląda cały świat tylko po to, żeby znaleźć najbliższy nadajnik.
+
+<p>
+<picture>
+  <source media="(max-width: 600px)" srcset="images/trace-pl-phone.svg">
+  <img src="images/trace-pl.svg" width="100%" alt="RoCore zaczyna od zdarzenia PreRender w Radar.client.luau, linia 8, i znajduje trzy powtarzane operacje: przeszukiwanie całego świata w Radar.luau, linia 5, wysyłanie danych w linii 13 i zmianę napisu w linii 12">
+</picture>
+</p>
+
+Pomarańczowe mają wysoki priorytet, więc zacznij od nich.
 
 [Poprawiona wersja](../examples/revised/src/client/Radar.client.luau) śledzi oznaczone nadajniki i odświeża wskaźnik 10 razy na sekundę. W lokalnym teście Luau pobliski nadajnik pojawiał się i znikał.
 
 <p>
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="images/radar-pl-dark.svg">
-  <img src="images/radar-pl-light.svg" width="100%" alt="Aktualizacje kierunku kamery w 600 klatkach: 600 przed zmianą, 100 po zmianie">
+  <source media="(max-width: 600px)" srcset="images/radar-pl-phone.svg">
+  <img src="images/radar-pl.svg" width="100%" alt="Aktualizacje kierunku kamery w 600 klatkach: 600 przed zmianą, 100 po zmianie">
 </picture>
 </p>
 
@@ -62,10 +73,10 @@ Przydają się tylko wtedy, gdy chcesz mieć pewność.
 
 | Co chcesz sprawdzić? | Polecenie |
 | --- | --- |
-| Od czego zacząć, gdy gra się zacina? | `/rocore:optimize` |
-| Które wywołania się powtarzają i co dodały ostatnie edycje? | `/rocore:scan` |
-| Jak płynnie działa teraz gra w Studio i czy jest szybciej niż przedtem? | `/rocore:profile` |
-| Czy jest gotowy moduł do puli obiektów, sprzątania lub tagów? | `/rocore:kit` |
+| Gra się zacina. Od czego zacząć? | `/rocore:optimize` |
+| Co się powtarza? Co dodały edycje? | `/rocore:scan` |
+| Czy jest szybciej niż przedtem? | `/rocore:profile` |
+| Czy jest gotowa pula obiektów? | `/rocore:kit` |
 
 Możesz też opisać problem własnymi słowami.
 

@@ -20,36 +20,47 @@ In the picture the core beats too often and the frame bars behind it spike. Once
 
 ## Install
 
-With **Node.js 20+** installed, open **Claude Code** in your Roblox project. RoCore reads scripts on disk and uses Rojo mappings to follow calls between files. If your scripts exist only in Roblox Studio, open the place, [turn on its MCP server](docs/timing.md#connect-roblox-studio) and scan. No export needed.
+You need **Node.js 20+** and **Claude Code**. Open your Roblox project in Claude Code and run these two commands, one at a time.
 
 ```text
 /plugin marketplace add kinetixia/RoCore
 /plugin install rocore@rocore
 ```
 
-Restart Claude Code and run **`/rocore:scan`**. You'll get a prioritized review with file locations, callers and a suggested next check. Ask for an offline report to save it to `.rocore/reports/latest.html`.
+Restart Claude Code and run **`/rocore:scan`**. It puts the places worth checking first at the top, with the file, the caller and what to check next. Ask for a report and it lands in `.rocore/reports/latest.html`.
 
-[Local installation](docs/guide.md#choose-a-project) · [Studio setup](docs/timing.md#connect-roblox-studio) · [Automatic updates](docs/updates.md)
+Scripts only in Roblox Studio? Open the place, [turn on its MCP server](docs/timing.md#connect-roblox-studio) and scan. No export needed.
+
+[Local installation](docs/guide.md#choose-a-project) · [Automatic updates](docs/updates.md)
 
 ## Example
 
 **Why does the radar search the entire island every frame?**
 
-In [Beacon Island](examples/README.md), RoCore traces a `PreRender` callback in [Radar.client.luau](examples/island/src/client/Radar.client.luau#L8) to [Radar.closest](examples/island/src/shared/Radar.luau#L5). The function walks the entire world to find the nearest beacon. The client also sends a cosmetic update on every frame.
+This is what RoCore found in [Beacon Island](examples/README.md), a small sample game. One callback in [Radar.client.luau](examples/island/src/client/Radar.client.luau#L8) starts three jobs that repeat every frame. The search in [Radar.luau](examples/island/src/shared/Radar.luau#L5) goes through the entire world just to find the nearest beacon.
+
+<p>
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/images/trace-phone.svg">
+  <img src="docs/images/trace.svg" width="100%" alt="RoCore starts at the PreRender callback in Radar.client.luau line 8 and finds three pieces of repeated work: a search through the whole world in Radar.luau line 5, a remote sent in line 13 and a label rewritten in line 12">
+</picture>
+</p>
+
+Orange means high priority, so look there first.
 
 The [revised radar](examples/revised/src/client/Radar.client.luau) tracks tagged beacons and refreshes the display at 10 Hz. A local Luau replay compares both versions as a nearby beacon enters and leaves.
 
 <p>
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/radar-dark.svg">
-  <img src="docs/images/radar-light.svg" width="100%" alt="Cosmetic updates sent in 600 simulated frames: 600 before the change, 100 after it">
+  <source media="(max-width: 600px)" srcset="docs/images/radar-phone.svg">
+  <img src="docs/images/radar.svg" width="100%" alt="Cosmetic updates sent in 600 simulated frames: 600 before the change, 100 after it">
 </picture>
 </p>
 
 **Both versions picked the same target at all 100 shared checkpoints.** The replay counts calls using mock services. Check input latency and frame time on a real device before adopting the lower update rate.
 
 <details>
-<summary><strong>Run the sample scan locally without Claude</strong></summary>
+<summary><strong>Run the sample scan yourself</strong></summary>
 
 From the RoCore directory, run the bundled CLI. It reads the example scripts and saves a local report.
 
@@ -80,10 +91,10 @@ You only need these when you want to be sure.
 
 | What you want to check | Command |
 | --- | --- |
-| What should I investigate first when the game stutters? | [`/rocore:optimize`](docs/guide.md#read-the-result) |
-| Which calls repeat inside a frame or loop? What did my edits add? | [`/rocore:scan`](docs/guide.md#run-a-scan) |
-| How fast does the open place run right now? Is it faster than before? | [`/rocore:profile`](docs/timing.md#measure-from-claude-code) |
-| Is there a ready module for pooling, cleanup or tagged objects? | [`/rocore:kit`](docs/kit.md#cadence-scope-and-tagindex) |
+| The game stutters. Where do I start? | [`/rocore:optimize`](docs/guide.md#read-the-result) |
+| What repeats? What did my edits add? | [`/rocore:scan`](docs/guide.md#run-a-scan) |
+| Is it faster than before? | [`/rocore:profile`](docs/timing.md#measure-from-claude-code) |
+| Is there a ready object pool? | [`/rocore:kit`](docs/kit.md#cadence-scope-and-tagindex) |
 
 `/rocore:updates` explains how your copy gets new versions. [Full command guide](docs/guide.md#pick-a-command) · [Terminal workflow](docs/guide.md#try-it-without-claude) · [Coverage and limits](docs/guide.md#coverage-and-limits)
 
@@ -92,9 +103,6 @@ You only need these when you want to be sure.
 - **Source** findings identify repeated work and the callbacks that trigger it. A high priority tells you where to look first.
 - **Comparison** reports show which findings changed since a baseline. Inspect the diff and verify that the game still behaves correctly.
 - **Playtest** measurements come from Studio captures. Use the same device, route and graphics settings before and after the edit. So far the Studio connection has only been tested against a simulated Studio.
-
-> [!TIP]
-> For a comparison that lasts longer than one session, ask RoCore to save a named reference such as `before-radar` and compare with it later. Use `/rocore:profile` to see whether frame times changed.
 
 ## Together with PlayerMind
 
