@@ -114,9 +114,12 @@ A simulated player joins, tries everything, stands still for 8 seconds while roc
 | New instances while the player stands still | 5 per second | 60 |
 | Messages of one remote | 20 per second or 5 kB | 60 per second or 50 kB |
 | Properties and attributes the server changes | 40 per second | 600 per second |
+| Work of all players together, estimated for 30 | grows faster than the players and passes the limits above | |
+| One use of a button, prompt or pad | 20,000 units, 80 new instances or 20 kB | 150,000 units, 400 new instances or 150 kB |
 | Connections, loops and instances that stay behind after a life or a visit | any | |
 
 - **A unit** is one round of a loop or one function call, also inside the simulated Roblox. Units compare code with code. They are not milliseconds. The limits are rules of thumb and weren't measured on devices.
+- **A fuller server** is an estimate from two measurements, with 2 and with 6 players who stand still. Fights and trades between players are not in it.
 - **Slow loops** show with their real pace, also when the wait comes from a setting. That covers loops that a 12 second recording in Studio can miss.
 - **A scan** uses the same run. A finding then says how often its line really ran.
 - **Around an edit** rocore reports a change of at least 20% and 500 units per frame. A script that stopped with an error looks fast, so it isn't called an improvement.

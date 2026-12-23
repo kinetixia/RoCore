@@ -5,7 +5,7 @@ description: "Count a game's work without Studio, or measure and compare a Roblo
 
 # Measure a playtest
 
-When the user writes `rehearse`, has no Studio at hand or asks which code is busiest, call **rocore_rehearse**. It runs the game's code in a simulated Roblox and needs no approval. Read the code at the places it names before you suggest a change, and call it again after the edit. Its units compare code with code. Never turn them into milliseconds or FPS. For real timing continue here.
+When the user writes `rehearse`, has no Studio at hand or asks which code is busiest, call **rocore_rehearse**. It runs the game's code in a simulated Roblox and needs no approval. Read the code at the places it names before you suggest a change, and call it again after the edit. It also estimates a server with 30 players from two smaller runs and lists what one use of a button costs. Say that the 30 players are an estimate. Its units compare code with code. Never turn them into milliseconds or FPS. For real timing continue here.
 
 Use **rocore_studio**. The default action `detect` names the open place, why it was chosen and which scripts differ from the folder. If it lists several places, ask which one and pass `place`. If scripts differ, let the creator decide which side to sync before measuring.
 

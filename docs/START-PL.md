@@ -79,7 +79,7 @@ Przydają się tylko wtedy, gdy chcesz mieć pewność.
 | --- | --- |
 | `/rocore:optimize` | Od czego zacząć, gdy gra się zacina |
 | `/rocore:scan` | Co się powtarza i co dodały edycje |
-| `/rocore:profile rehearse` | Najbardziej zajęty kod, bez Studio |
+| `/rocore:profile rehearse` | Najbardziej zajęty kod, pełniejszy serwer i koszt jednego kliknięcia, bez Studio |
 | `/rocore:profile` | Czy jest szybciej niż przedtem |
 | `/rocore:kit` | Gotowe moduły, np. pula obiektów |
 

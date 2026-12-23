@@ -1,5 +1,14 @@
 # Changes
 
+## 0.14.0
+
+Update playermind to 0.25.0 at the same time.
+
+- **What happens when the server fills up.** The rehearsal counts with two players and again with six. Work or messages that grow faster than the number of players are reported with an estimate for 30.
+- **What one click costs.** Every button, prompt and pad is measured by itself: work on the server and the client, messages, new instances and saves. The costliest are listed, and those over a limit are reported.
+- The shared simulator is the one from playermind 0.25.0. It tries every action from many states and reads labels that share one name.
+- Tested without Roblox Studio.
+
 ## 0.13.0
 
 Update playermind to 0.24.0 at the same time. Both names are written in lower case from now on.

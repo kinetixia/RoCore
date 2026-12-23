@@ -50,7 +50,7 @@ export const tools = [
     embedded, source, baseline:str("Compare to a saved name"), domain:str("Filter",domains), mode:str("Detail",["opus","sonnet"]),
     offset:int(0,100000), limit:int(1,50), severity:str("Gate threshold",severity), ...profile,
   },[],false,(root,a,signal)=>review(root,{...a as Options,rehearse:true},signal)),
-  tool("rehearse","Run the game's own code in a simulated Roblox with one player and count the work per frame, regular spikes, network traffic and leaks. Needs no Studio. Compare before and after an edit.",{
+  tool("rehearse","Run the game's own code in a simulated Roblox and count the work per frame, regular spikes, network traffic, leaks, the cost of every action and what grows too fast with more players. Needs no Studio. Compare before and after an edit.",{
     place:str("Rojo project or saved place file. Default: chosen by itself"), source:str("Folder, or the place read from Studio in this session",sources), fresh:{type:"boolean",description:"Run again although the code didn't change"}, report,
   },[],false,(root,a,signal)=>rehearsal(root,a,signal)),
   tool("baseline","Save a named complete scan under .rocore without overwriting.",{

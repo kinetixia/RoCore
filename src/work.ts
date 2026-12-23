@@ -37,10 +37,10 @@ const save = async (root: string, k: Known) => writeJsonAtomic(path.join(await f
 const failing = (r: Rehearsal) => r.problems.filter(p=>(p.kind==="syntax" || p.kind==="error") && p.certainty!=="possible").map(p=>p.key);
 /** A run that was cut short can't show leaks and slow loops, or that they are gone. */
 const whole = (r: Rehearsal) => !cutAt(r.raw) && !r.raw.broken;
-const LATE = new Set<LoadKind>(["leak","spike"]);
+const LATE = new Set<LoadKind>(["leak","spike","players","action"]);
 
 async function run(root: string, signal?: AbortSignal, world?: World) {
-  const r = await play(root,world ? {seconds:25,world} : {seconds:15},signal);
+  const r = await play(root,world ? {seconds:25,world} : {seconds:20},signal);
   // null: no scripts, so nothing to count. A run without counts says nothing about the work.
   if (!r) return null;
   if (!r.raw.measure) throw new Error("The simulated run ended before anything was counted.");

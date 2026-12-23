@@ -4,19 +4,22 @@
 import * as path from "node:path";
 import { session } from "./studio/project.js";
 import { coverage, limits, rehearse, story } from "./sim/index.js";
+import { growth, short } from "./sim/deeds.js";
 import { placeOf, sources } from "./sim/judge.js";
 import { looseWorld, PlaceError, readWorld } from "./sim/place.js";
 import { folder, hash, label, saveReport } from "./util/workspace.js";
 import { render } from "./report.js";
 export const LABELS = {
     frame: "heavy frame callback", spike: "regular spike", walk: "repeated search", create: "steady stream of new instances",
-    traffic: "busy remote", path: "repeated path search", tween: "steady stream of tweens", leak: "leak", changes: "steady property changes", saves: "too many saves",
+    traffic: "busy remote", path: "repeated path search", tween: "steady stream of tweens", leak: "leak", changes: "steady property changes", saves: "too many saves", players: "work that outgrows the number of players", action: "costly action",
 };
 const FRAME = /^(?:event (?:RenderStepped|Heartbeat|Stepped|PreRender|PreAnimation|PreSimulation|PostSimulation)$|render step )/;
 export const number = (n) => n.toLocaleString("en-US", { maximumFractionDigits: n < 10 ? 1 : 0 });
 const seconds = (n) => `${Number(n.toFixed(n < 2 ? 2 : 1))} s`;
 /** Where the limits lie is a rule of thumb. Nobody measured them on devices. */
-const limit = { frame: [5_000, 30_000], spike: [20_000, 150_000], walk: [6_000, 60_000], create: [5, 60], traffic: [20, 60], bytes: [5_000, 50_000], path: [4, 20], tween: [30, 120], changes: [40, 600] };
+const limit = { frame: [5_000, 30_000], spike: [20_000, 150_000], walk: [6_000, 60_000], create: [5, 60], traffic: [20, 60], bytes: [5_000, 50_000], path: [4, 20], tween: [30, 120], changes: [40, 600], made: [80, 400], message: [20_000, 150_000] };
+/** A full server of a common size. */
+const FULL = 30;
 const over = (n, [medium, high]) => n >= high ? "high" : n >= medium ? "medium" : undefined;
 /** Turn the counts of a run into places, rates and what stands out. */
 export function measure({ raw, world, problems }) {
@@ -120,13 +123,52 @@ export function measure({ raw, world, problems }) {
                 title: `${number(perMinute)} data store writes per minute for one player who stands still`,
                 fix: "Save when the player leaves, when the server closes and every minute or two. Roblox allows a server 60 writes per minute plus 40 per player and drops what comes on top." });
     }
+    // Two and six players stood still. The rest is the curve through these two points.
+    for (const g of growth(raw.crowd)) {
+        const [a, b] = g.players, full = g.many * (FULL / b) ** g.power, side = sideOf(g.side), steep = g.power >= 1.35, at = spot(g.wait && !FRAME.test(g.kind ?? "") ? g.wait : g.where);
+        if (g.what === "bytes") {
+            const s = steep ? over(full / FULL, limit.bytes) : undefined;
+            if (s)
+                add({ kind: "players", severity: s, domain: "network", side: "server", at: spot(g.where),
+                    title: `${g.kind.split(".").at(-1)} sends ${number(g.few / 1000)} kB per second with ${a} players and ${number(g.many / 1000)} kB with ${b}. With ${FULL} that is about ${number(full / 1000)} kB`,
+                    fix: "Every player gets something about every other player. Send only what changed, send the list less often, or give each player only what is near." }, "bytes " + g.kind);
+            continue;
+        }
+        const frame = full / 60, round = (g.round ?? 0) * (FULL / b) ** g.power, steady = FRAME.test(g.kind ?? "");
+        const s = steep ? [over(frame, limit.frame), steady ? undefined : over(round, limit.spike)].sort((x, y) => Number(y === "high") - Number(x === "high") || Number(!!y) - Number(!!x))[0]
+            : side === "server" && g.power > .7 && frame >= limit.frame[1] ? "medium" : undefined;
+        if (!s || loads.some(l => l.at.file === at.file && l.at.line === at.line && l.severity === "high"))
+            continue;
+        add({ kind: "players", severity: s, domain: "cpu", side, at,
+            title: `${steep ? `The work grows ${g.power > 1.7 ? "with the square of the players" : "faster than the number of players"}` : "The work grows with every player"}: ${number(g.few / 60)} units per frame with ${a}, ${number(g.many / 60)} with ${b}, about ${number(frame)} with ${FULL}`,
+            fix: steep ? "Every player goes through every other player here. Go through the list once and keep the result, look only at who is near, or do a few players per frame." : "Do a few players per frame, or let events keep the result up to date." });
+    }
+    const actions = [];
+    for (const d of raw.deeds ?? []) {
+        const c = d.work;
+        if (!c)
+            continue;
+        const { at: from, ...rest } = c, name = short(d.name), at = spot(d.server ?? d.at);
+        actions.push({ name, kind: d.kind, ...rest, at });
+        const tell = (what, severity, domain, side, title, fix) => {
+            if (severity)
+                add({ kind: "action", severity, domain, side, at: from?.[what] && from[what] !== "?" ? spot(from[what]) : at, title, fix }, what);
+        };
+        const one = `One use of ${name}`;
+        const heavier = c.server >= c.client ? "server" : "client", units = Math.max(c.server, c.client);
+        tell("steps", over(units, limit.spike), "cpu", heavier, `${one} sets off ${number(units)} units of work on the ${heavier}`, "Do it in parts over several frames, or look only at what this action is about.");
+        tell("made", over(c.made, limit.made), "memory", "server", `${one} makes ${number(c.made)} instances`, "Make them once and use them again, or change the ones that are there instead of building everything anew.");
+        tell("bytes", over(c.bytes, limit.message), "network", "server", `${one} makes the server send ${number(c.bytes / 1000)} kB with two or three players`, "Send only what this action changed, and only to the players who need it.");
+        tell("saves", c.saves >= 3 ? "medium" : undefined, "storage", "server", `${one} writes ${number(c.saves)} times to a data store`, "Change the data in memory and save it once, when the player leaves and every minute or two.");
+    }
+    actions.sort((a, b) => b.server + b.client + b.made * 200 + b.bytes - (a.server + a.client + a.made * 200 + a.bytes));
     for (const p of problems)
         if (p.kind === "leak" && p.at)
             loads.push({ kind: "leak", key: p.key, severity: p.severity === "low" ? "low" : "medium", domain: "memory", side: p.side, at: p.at, title: p.title, fix: p.fix });
     const rank = { high: 0, medium: 1, low: 2 };
     callbacks.sort((a, b) => b.perFrame - a.perFrame);
     loads.sort((a, b) => rank[a.severity] - rank[b.severity] || a.kind.localeCompare(b.kind) || a.key.localeCompare(b.key));
-    return { ...total, callbacks, loads, calls };
+    return { ...total, callbacks, loads, actions, calls };
 }
 export const enabled = () => process.env.ROCORE_REHEARSAL !== "off";
 /** Play the project, or read the finished run of the same code, also one that playermind played. */
@@ -145,6 +187,9 @@ export async function play(root, o = {}, signal) {
     await folder(root, "guard");
     return rehearse(path.resolve(root), ".rocore", ".playermind", { seconds: o.seconds ?? 45, ...(o.fresh ? { fresh: true } : {}), ...(o.saved ? { saved: true } : {}), world, ...(signal ? { signal } : {}) });
 }
+const costs = (a) => a.server + a.client >= 500 || a.made >= 10 || a.bytes >= 500 || a.saves > 0;
+const bill = (a) => [`${number(a.server)} units on the server`, ...(a.client >= 100 ? [`${number(a.client)} on the client`] : []), ...(a.made ? [`${number(a.made)} new instance${a.made === 1 ? "" : "s"}`] : []),
+    ...(a.bytes ? [`${number(a.bytes)} bytes sent`] : []), ...(a.saves ? [`${number(a.saves)} save${a.saves === 1 ? "" : "s"}`] : [])].join(", ");
 export const atText = (p) => label(`${p.file}:${p.line}`) + (/\.rbx[lm]x?$/i.test(p.file) ? ` (${label(p.script)})` : "");
 export const UNIT = "A unit is one round of a loop or one function call, also inside the simulated Roblox. Units compare code with code. They are not milliseconds.";
 /** The busiest work in a few lines. */
@@ -177,11 +222,12 @@ export async function rehearsal(root, o = {}, signal) {
             ...w.loads.slice(0, 12).flatMap(l => [`- ${l.severity} · ${l.side} · ${atText(l.at)} · ${label(l.title)}`, `  ${l.fix}`]),
             ...(w.loads.length > 12 ? [`${w.loads.length - 12} more in the JSON output.`] : []),
             ...(w.callbacks.length ? ["Busiest code while a player stands still", ...busiest(w, 8)] : []),
+            ...(w.actions.some(costs) ? ["Costliest actions, each used once", ...w.actions.filter(costs).slice(0, 5).map(a => `- ${label(a.name)} · ${atText(a.at)} · ${bill(a)}`)] : []),
             UNIT,
             "Rendering, physics and the engine's own work are not in these numbers. Time them with rocore_studio.",
             ...notes.map(n => label(n)),
             ...(report ? ["Saved " + report] : []),
         ].join("\n"),
-        data: { client: w.client, server: w.server, loads: w.loads, callbacks: w.callbacks.slice(0, 200), problems: broken.length, coverage: coverage(raw).percent, reused: r.reused, limits: notes, report },
+        data: { client: w.client, server: w.server, loads: w.loads, callbacks: w.callbacks.slice(0, 200), actions: w.actions.slice(0, 100), problems: broken.length, coverage: coverage(raw).percent, reused: r.reused, limits: notes, report },
     };
 }

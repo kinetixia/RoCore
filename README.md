@@ -99,7 +99,7 @@ You only need these when you want to be sure.
 | --- | --- |
 | `/rocore:optimize` | Where to start when the game stutters |
 | `/rocore:scan` | Work that repeats, and what your edits added |
-| `/rocore:profile rehearse` | The busiest code, without Studio |
+| `/rocore:profile rehearse` | The busiest code, a fuller server and what one click costs, without Studio |
 | `/rocore:profile` | Is it faster than before |
 | `/rocore:kit` | Ready modules, such as an object pool |
 | `/rocore:updates` | How your copy gets new versions |

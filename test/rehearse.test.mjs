@@ -215,11 +215,44 @@ test("an edit doesn't wait for a slow run, and its cost is told before Claude fi
   assert.match(hook("Stop"),/new: high heavy frame callback at line 2\b/);
   assert.equal(hook("Stop"),"","Said once");
 });
+test("work that outgrows the players is found, and work that keeps in step isn't",async t=>{
+  const loop=inner=>`task.spawn(function()
+	while true do
+		task.wait(0.1)
+		for _, a in game.Players:GetPlayers() do
+			${inner}
+		end
+	end
+end)`;
+  const steep=await work(await game(t,{server:loop("for _, b in game.Players:GetPlayers() do for i = 1, 400 do local _ = i end end")}));
+  const load=steep.loads.find(l=>l.kind==="players");
+  assert.ok(load,loads(steep).join(", "));
+  assert.equal(load.at.file,"server/Main.server.luau");
+  assert.match(load.title,/square of the players/);
+  const even=await work(await game(t,{server:loop("for i = 1, 400 do local _ = i end")}));
+  assert.deepEqual(even.loads.filter(l=>l.kind==="players"),[]);
+});
+test("what one click costs is told by itself",async t=>{
+  const button=`local gui = Instance.new("ScreenGui")
+gui.Parent = game.Players.LocalPlayer:WaitForChild("PlayerGui")
+local b = Instance.new("TextButton")
+b.Name, b.Text, b.Size, b.Parent = "Go", "Go", UDim2.fromOffset(200, 44), gui
+b.Activated:Connect(function() game.ReplicatedStorage.State:FireServer() end)`;
+  const answer=n=>`game.ReplicatedStorage.State.OnServerEvent:Connect(function(player)
+	for i = 1, ${n} do local _ = i end
+	player:SetAttribute("Done", (player:GetAttribute("Done") or 0) + 1)
+end)`;
+  const heavy=await work(await game(t,{server:answer(200000),client:button}));
+  assert.ok(heavy.loads.some(l=>l.kind==="action" && l.severity==="high"),loads(heavy).join(", "));
+  assert.ok(heavy.actions[0].server>=200000 && /Go$/.test(heavy.actions[0].name));
+  const light=await work(await game(t,{server:answer(50),client:button}));
+  assert.deepEqual(light.loads.filter(l=>l.kind==="action"),[]);
+});
 test("both plugins carry the same simulator",async()=>{
   const r=spawnSync(process.execPath,["sim/embed.mjs","--check"],{encoding:"utf8"});
   assert.equal(r.status,0,r.stderr);
   const h=createHash("sha256");
   for (const dir of ["sim","sim/native","sim/runtime","src/sim"]) for (const f of (await fs.readdir(dir,{withFileTypes:true})).filter(f=>f.isFile()).sort((a,b)=>a.name<b.name ? -1 : 1))
     h.update(f.name).update(await fs.readFile(path.join(dir,f.name)));
-  assert.equal(h.digest("hex").slice(0,16),"0654d169e1f2d80f");
+  assert.equal(h.digest("hex").slice(0,16),"92f2f411df496a11");
 });
