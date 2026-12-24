@@ -1,5 +1,14 @@
 # Changes
 
+## 0.16.0
+
+Steps aside in games that are not for Roblox. Tried in Claude Code on a three.js game with oops, stunttux, cobblecat, kimpact, ferret and ruckus installed.
+
+- **Recognises three.js, Babylon.js, Phaser, PixiJS, PlayCanvas, Godot, Unity and Unreal projects.** There Claude gets one rocore tool instead of 10, and that one answers that this is no Roblox game. Before, it reported an incomplete scan and asked for a Roblox file.
+- A folder that also holds a Roblox game, such as a game next to its website, works as before.
+- The skills name Roblox in their descriptions, so they are not picked for a browser game.
+- Roblox maps from streetsmith are history: that plugin is now cobblecat and makes maps for other engines. Big `.rbxmx` maps are still read.
+
 ## 0.15.0
 
 Update playermind to 0.26.0 at the same time.

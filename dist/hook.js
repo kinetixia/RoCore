@@ -55,7 +55,7 @@ async function subject(file, root) {
     if (!isInside(root, full))
         return;
     const name = path.relative(root, full).split(path.sep).join("/");
-    // Folders with a dot belong to tools, such as the map data in .streetsmith.
+    // Folders with a dot belong to tools, such as the map data in .cobblecat.
     if (/(?:^|\/)(?:\.[^/]*|node_modules)\//.test(name))
         return;
     if (!scriptFile(name) && !/(?:\.rbx[ml]x|\.project\.json|^\.rocoreignore)$/i.test(name))

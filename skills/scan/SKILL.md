@@ -1,6 +1,6 @@
 ---
 name: scan
-description: "Review Luau hot paths, frequent events, scene settings and resource churn, or check a change for performance regressions. Use for code-only audits, offline reports, before and after checks, pilnuj wydajności and regresje."
+description: "Review a Roblox game: Luau hot paths, frequent events, scene settings and resource churn, or check a change for performance regressions. Use for code-only audits, offline reports, before and after checks, pilnuj wydajności and regresje."
 ---
 
 # Review a project

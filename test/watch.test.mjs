@@ -7,6 +7,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { afterEdit, beforeEdit, beforeStop } from "../dist/hook.js";
 import { guard } from "../dist/guard.js";
+import { handle } from "../dist/server.js";
 import { pruneSessions } from "../dist/util/workspace.js";
 import { makeRoot, put } from "../scripts/fixture.mjs";
 
@@ -196,6 +197,17 @@ test("an undo with oops is checked like an edit",async t=>{
 test("files in the folder of another tool don't start a check",async t=>{
   const root=await makeRoot(t);
   await put(root,"default.project.json","{}");
-  assert.equal(await edit(root,".streetsmith/setup.luau",BUSY),undefined);
+  assert.equal(await edit(root,".cobblecat/setup.luau",BUSY),undefined);
   await assert.rejects(fs.stat(path.join(root,".rocore")));
+});
+
+test("in a three.js game rocore steps aside",async t=>{
+  const root=await makeRoot(t); await put(root,"package.json",JSON.stringify({dependencies:{three:"^0.188.0"}}));
+  const ask=async(method,params={})=>JSON.stringify(await handle({jsonrpc:"2.0",id:1,method,params},root));
+  assert.match(await ask("initialize"),/three\.js game, not a Roblox one/);
+  assert.equal((await ask("tools/list")).match(/"inputSchema"/g).length,1);
+  assert.match(await ask("tools/call",{name:"rocore_scan",arguments:{}}),/three\.js game, not a Roblox one/);
+  assert.deepEqual(await fs.readdir(root),["package.json"]);
+  await put(root,"game/default.project.json","{}");
+  assert.ok((await ask("tools/list")).match(/"inputSchema"/g).length>5);
 });

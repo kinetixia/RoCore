@@ -69,7 +69,7 @@ async function subject(file: unknown, root: string) {
   const full = path.resolve(root,file);
   if (!isInside(root,full)) return;
   const name = path.relative(root,full).split(path.sep).join("/");
-  // Folders with a dot belong to tools, such as the map data in .streetsmith.
+  // Folders with a dot belong to tools, such as the map data in .cobblecat.
   if (/(?:^|\/)(?:\.[^/]*|node_modules)\//.test(name)) return;
   if (!scriptFile(name) && !/(?:\.rbx[ml]x|\.project\.json|^\.rocoreignore)$/i.test(name)) return;
   return await roblox(root,name) ? name : undefined;

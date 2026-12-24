@@ -1,6 +1,6 @@
 ---
 name: profile
-description: "Count a game's work without Studio, or measure and compare a Roblox playtest: frame times, stutters, FPS, server heartbeat and memory. Also finds the open Studio place and compares repeated runs. Use for profiling, lag spikes and before versus after timing."
+description: "Count a Roblox game's work without Studio, or measure and compare a Roblox playtest: frame times, stutters, FPS, server heartbeat and memory. Also finds the open Studio place and compares repeated runs. Use for profiling, lag spikes and before versus after timing."
 ---
 
 # Measure a playtest

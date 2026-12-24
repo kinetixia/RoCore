@@ -1,17 +1,17 @@
 {
   "format": 1,
   "name": "rocore",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "files": [
     {
       "path": ".claude-plugin/marketplace.json",
       "bytes": 313,
-      "sha256": "62acb4e7f7608a4842634197f08809c519779a39b2f102b312bf62ea0779580c"
+      "sha256": "dbfd6a98fd2d98ca680dece36116ffb75e21ddf758b02bc9d3206b4ac233cda5"
     },
     {
       "path": ".claude-plugin/plugin.json",
       "bytes": 518,
-      "sha256": "19b584618871500e84bfe264422fd8a4e4a1ff2215091105a61ac2df3493469f"
+      "sha256": "1b7259d655c23896ac08d4aee296a5570c96a4a3f905b1ee2db88993ed5e26df"
     },
     {
       "path": "LICENSE",
@@ -40,8 +40,8 @@
     },
     {
       "path": "dist/hook.js",
-      "bytes": 15285,
-      "sha256": "069d729520ab11de2ddf4079ee04bde3bbd1ab2589f842e0f6d4e239a997f54b"
+      "bytes": 15283,
+      "sha256": "ff3af47fb8e036fee288166c73142f16cd4a84e2dbe9384c068925cd615f6d41"
     },
     {
       "path": "dist/kit.js",
@@ -135,8 +135,8 @@
     },
     {
       "path": "dist/server.js",
-      "bytes": 13468,
-      "sha256": "acfcdb49bfab487383ba4ffe805791ebe35354c0d10a6eadbf61dd914d51ab3d"
+      "bytes": 13824,
+      "sha256": "8ad479b5798da0f1d0f24eac404c9642e0b9f0e1a5ae332874f3c2e47a648bad"
     },
     {
       "path": "dist/sim/background.js",
@@ -231,7 +231,7 @@
     {
       "path": "dist/types.js",
       "bytes": 314,
-      "sha256": "ee2e6be2f6b88a0b2cc3a66f6f652a67c160515cf56b00044acff8d1472c189b"
+      "sha256": "dfe4bd59067fa0c6323fc34ec096f3694c8ac6429635263c9c97e8be80553cde"
     },
     {
       "path": "dist/updates/manager.js",
@@ -252,6 +252,11 @@
       "path": "dist/util/ignore.js",
       "bytes": 8061,
       "sha256": "c849af2f9837ecb4ee01334a0d8eb90e42a93c4dea2733d92f71502026ba2eda"
+    },
+    {
+      "path": "dist/util/other-game.js",
+      "bytes": 2533,
+      "sha256": "9ed4cf49043e5575db8fc34fc43b2e3af433c1329b502c5e28ea2d972e888253"
     },
     {
       "path": "dist/util/redact.js",
@@ -316,7 +321,7 @@
     {
       "path": "package.json",
       "bytes": 898,
-      "sha256": "0feadc95c7d2e306b18a62623ed85abb89ce8f0211a4ad085722c119ee0ec11a"
+      "sha256": "702302e1b522d4c8422f967988f996bc2b913d079aa15ffd59f9169953029447"
     },
     {
       "path": "skills/kit/SKILL.md",
@@ -335,8 +340,8 @@
     },
     {
       "path": "skills/profile/SKILL.md",
-      "bytes": 4136,
-      "sha256": "09811d76ec6902bc3b5d7a738c32642ff77ade9d5c1061ca494126dbd5cdce25"
+      "bytes": 4143,
+      "sha256": "9197eb59fffc38d13a3d91dc64a8c1b9de98a2bedf84aab7ea0270df00e0f0f5"
     },
     {
       "path": "skills/profile/references/lab.md",
@@ -345,8 +350,8 @@
     },
     {
       "path": "skills/scan/SKILL.md",
-      "bytes": 3607,
-      "sha256": "6b770416bc84eb8067df404d0cac69dc98ada00bd2a28f16b5906ed01fac9267"
+      "bytes": 3622,
+      "sha256": "169f903c3ba4f8a4ba0ae090325dceb11dfa2676c98263d5988159eb62e37d26"
     },
     {
       "path": "skills/updates/SKILL.md",

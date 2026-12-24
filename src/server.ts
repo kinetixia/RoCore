@@ -15,6 +15,7 @@ import { studio, actions } from "./studio/ops.js";
 import { sources, type Source } from "./studio/project.js";
 import { VERSION, domains, severity, type Result } from "./types.js";
 import { stripControl, redact } from "./util/redact.js";
+import { notHere, otherGame } from "./util/other-game.js";
 
 type Field = {type: string; description?: string; enum?: readonly string[]; minimum?: number; maximum?: number; maxLength?: number};
 type Args = Record<string, unknown>;
@@ -123,16 +124,18 @@ export async function handle(request:unknown,root:string,signal?:AbortSignal,cat
   if ((!Number.isSafeInteger(id) && typeof id!=="string") || (typeof id==="string" && id.length>256)) return failure(null,-32600,"Invalid id");
   const params=isObject(request.params) ? request.params : {};
   const ok=(result:unknown)=>({jsonrpc:"2.0",id,result});
+  const other=["initialize","tools/list","tools/call"].includes(method) ? await otherGame(root) : undefined;
   if (method==="initialize") return ok({
     protocolVersion: versions.includes(String(params.protocolVersion)) ? params.protocolVersion : versions[0],
     serverInfo:{name:"rocore",version:VERSION}, capabilities:{tools:{listChanged:catalog.adaptive}},
-    instructions:(catalog.adaptive ? "Scans adapt tools. Use rocore_tools to pin review, timing, code or all. Core resumes automatic choice. " : "")+"Roblox performance. Start with rocore_scan. Static findings are review hints. Only timings measure intervals. rocore_rehearse counts work without Studio. Check the same scene after edits."
+    instructions:other ? notHere("rocore",other) : (catalog.adaptive ? "Scans adapt tools. Use rocore_tools to pin review, timing, code or all. Core resumes automatic choice. " : "")+"Roblox performance. Start with rocore_scan. Static findings are review hints. Only timings measure intervals. rocore_rehearse counts work without Studio. Check the same scene after edits."
   });
   if (method==="ping") return ok({});
-  if (method==="tools/list") return ok({tools:catalog.list().map(({run:_,...metadata})=>metadata)});
+  if (method==="tools/list") return ok({tools:catalog.list().filter(t=>!other || t.name==="rocore_scan").map(({run:_,...metadata})=>metadata)});
   if (method!=="tools/call") return failure(id,-32601,"Unsupported method");
   const t=catalog.list().find(t=>t.name===params.name);
   if (!t) return failure(id,-32602,"Unknown tool");
+  if (other) return ok({content:[{type:"text",text:notHere("rocore",other)}]});
   const args=params.arguments===undefined ? {} : params.arguments;
   try {
     if (!isObject(args) || !valid(t,args)) throw new Error("Invalid arguments. Check the tool schema.");

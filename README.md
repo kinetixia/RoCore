@@ -126,7 +126,7 @@ You only need these when you want to be sure.
 
 playermind plays a journey in Studio and checks whether a player can finish it. With both plugins installed, rocore finds that run by itself and adds frame timing to it. You see which step of the game was slow, on which device and with how many players. Without Studio both plugins share one simulated run after each edit: playermind says what broke, rocore says what got heavier. Each plugin also works alone.
 
-Both also get along with the other Kinetixia plugins. A change taken back with [oops](https://github.com/kinetixia/oops) is checked like an edit, and maps from [streetsmith](https://github.com/kinetixia/streetsmith) are read as part of the game.
+Both also get along with the other Kinetixia plugins. A change taken back with [oops](https://github.com/kinetixia/oops) is checked like an edit, and big maps saved as `.rbxmx` are read as part of the game. In a three.js, Godot, Unity or Unreal project both step aside: they check nothing, write nothing and offer one tool instead of all of them, so [cobblecat](https://github.com/kinetixia/cobblecat), [kimpact](https://github.com/kinetixia/kimpact), [ruckus](https://github.com/kinetixia/ruckus) and [ferret](https://github.com/kinetixia/ferret) work there undisturbed.
 
 **[Open playermind](https://github.com/kinetixia/playermind)**
 
