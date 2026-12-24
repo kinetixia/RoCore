@@ -126,6 +126,8 @@ You only need these when you want to be sure.
 
 playermind plays a journey in Studio and checks whether a player can finish it. With both plugins installed, rocore finds that run by itself and adds frame timing to it. You see which step of the game was slow, on which device and with how many players. Without Studio both plugins share one simulated run after each edit: playermind says what broke, rocore says what got heavier. Each plugin also works alone.
 
+Both also get along with the other Kinetixia plugins. A change taken back with [oops](https://github.com/kinetixia/oops) is checked like an edit, and maps from [streetsmith](https://github.com/kinetixia/streetsmith) are read as part of the game.
+
 **[Open playermind](https://github.com/kinetixia/playermind)**
 
 ## Documentation

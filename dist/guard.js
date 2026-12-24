@@ -62,14 +62,13 @@ async function automatic(root, session) {
     return { prior: found[0] ?? null, others: Math.max(0, recent - 1) };
 }
 /** Save what the project looks like before Claude's first edit. Findings in `except` stay new. */
-export async function remember(root, session, except, signal) {
+export async function remember(root, session, except = [], signal) {
     if (await previous(root, "accepted.json"))
         return;
-    if (except)
-        except = label(except);
+    const apart = new Set(except.map(label));
     const { review, fingerprints, scope } = await readProject(root, { source: "folder" }, signal);
-    const reference = { version: RULE_SET, embedded: false, scope, files: [...fingerprints].filter(([name]) => name !== except),
-        keys: review.findings.filter(f => f.file !== except).map(key), at: new Date().toISOString() };
+    const reference = { version: RULE_SET, embedded: false, scope, files: [...fingerprints].filter(([name]) => !apart.has(name)),
+        keys: review.findings.filter(f => !apart.has(f.file)).map(key), at: new Date().toISOString() };
     if (Buffer.byteLength(JSON.stringify(reference)) > limit - 1)
         throw new Error("Checkpoint too large.");
     signal?.throwIfAborted();

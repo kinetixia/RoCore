@@ -108,7 +108,7 @@ export function inspectBinary(file: string, bytes: Buffer, embedded = false) {
 }
 
 export function inspectScene(file: string, text: string, embedded = false) {
-  const { count, done } = tally(file, embedded, 100_000);
+  const { count, done } = tally(file, embedded, 400_000);
   const tags: string[] = [], items: Item[] = [];
   let pos = 0, line = 1, nodes = 0, root = false, prop = "", sourceAt = 0;
   function advance(end: number) {
@@ -120,7 +120,7 @@ export function inspectScene(file: string, text: string, embedded = false) {
     if (!tags.length && raw.trim()) fail();
     if (start < 0) break;
     advance(start);
-    if (++nodes > 600000) fail();
+    if (++nodes > 8_000_000) fail();
     const skip = text.startsWith("<!--", pos) ? "-->" : text.startsWith("<![CDATA[", pos) ? "]]>" : text.startsWith("<?xml ", pos) ? "?>" : "";
     if (skip) {
       const end = text.indexOf(skip, pos + 2);

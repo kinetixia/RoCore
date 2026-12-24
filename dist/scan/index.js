@@ -217,7 +217,7 @@ export async function scan(root, signal, only, embedded = false, identity) {
                 }
                 const read = pending.get(index);
                 pending.delete(index);
-                const bytes = await (read ?? readFileNoFollow(file, Math.min(!place ? maxScriptBytes : /x$/i.test(rel) ? 16_000_000 : 64_000_000, maxBytes - review.bytes)));
+                const bytes = await (read ?? readFileNoFollow(file, Math.min(!place ? maxScriptBytes : /x$/i.test(rel) ? 64_000_000 : 64_000_000, maxBytes - review.bytes)));
                 if (!bytes)
                     throw new Error("Cannot read script");
                 review.bytes += bytes.length;

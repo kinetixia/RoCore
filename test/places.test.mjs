@@ -68,3 +68,13 @@ test("instances that name two parents or themselves can't blow up the tree",()=>
   assert.equal(seen,60);
   assert.equal(readBinary(rbxl([["Folder",3]],[[0,1],[1,0],[2,-1]])).roots.length,1);
 });
+
+test("a city map with 42,000 parts is counted and doesn't leave the scan incomplete",async t=>{
+  const root=await makeRoot(t);
+  const part='<Item class="Part"><Properties><string name="Name">Wall</string><bool name="Anchored">true</bool><bool name="CastShadow">true</bool><CoordinateFrame name="CFrame"><X>1</X><Y>2</Y><Z>3</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame></Properties></Item>';
+  await put(root,"map/City.rbxmx",'<roblox version="4"><Item class="Model"><Properties/>'+part.repeat(42_000)+"</Item></roblox>");
+  const {data}=await review(root);
+  assert.equal(data.partial,false);
+  assert.equal(data.scenes[0].parts,42_000);
+  assert.ok(data.findings.some(f=>f.rule==="shadow-parts"));
+});

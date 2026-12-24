@@ -1,5 +1,15 @@
 # Changes
 
+## 0.15.0
+
+Update playermind to 0.26.0 at the same time.
+
+- **Reads big maps.** `.rbxmx` and `.rbxlx` files up to 64 MB and 400,000 objects, before 16 MB and 100,000. A city street from [streetsmith](https://github.com/kinetixia/streetsmith) with 42,751 parts was left out before, which kept every check at "incomplete".
+- **An undo with [oops](https://github.com/kinetixia/oops) is checked like an edit.** If it brings a slow loop back, Claude is told.
+- Edits in folders that belong to tools, such as `.streetsmith`, no longer start a check.
+- The shared simulator is the one from playermind 0.26.0. It reads a big map once per check.
+- Tested without Roblox Studio.
+
 ## 0.14.0
 
 Update playermind to 0.25.0 at the same time.

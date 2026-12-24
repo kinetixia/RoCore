@@ -173,3 +173,29 @@ test("a damaged accepted checkpoint says what to do",async t=>{
   await guard(root,{source:"folder",accept:true});
   await guard(root,{source:"folder"});
 });
+test("an undo with oops is checked like an edit",async t=>{
+  const root=await makeRoot(t), UNDO="mcp__plugin_oops_oops__oops_undo";
+  const undo=async (files,answer,extra={})=>{
+    const call={tool_name:UNDO,tool_input:{steps:[1]},...extra};
+    await beforeEdit({hook_event_name:"PreToolUse",session_id:"s1",...call},root);
+    for (const [file,text] of files) await put(root,file,text);
+    return afterEdit({hook_event_name:"PostToolUse",session_id:"s1",...call,tool_response:[{type:"text",text:answer}]},root);
+  };
+  await put(root,"default.project.json","{}");
+  await put(root,"Shop.luau",BUSY);
+  await edit(root,"Shop.luau","return {}");
+  // Taking the repair back is no news, because the loop is older than the session.
+  assert.match(await edit(root,"Bag.luau",BUSY),/busy-loop/);
+  assert.match(await edit(root,"Bag.luau","return {}"),/are gone/);
+  assert.match(await undo([["Bag.luau",BUSY]],"Undone: step 3 (Edit Bag.luau).\n- Bag.luau: put back\nChecked on disk: 1 of 1 files match."),/busy-loop/);
+  assert.match(await stop(root),/1 high-priority/);
+  assert.equal(await undo([],"Preview, nothing was changed. Undoing step 3 (Edit Bag.luau) would touch:\n- Bag.luau: put back"),undefined);
+  assert.equal(await undo([],"Undone: step 9 (x).\n- ../../outside.luau: put back\n- notes.md: put back"),undefined);
+  assert.equal(await undo([],"Undone: step 9 (x).\n- Bag.luau: put back",{tool_input:{project:"/other"}}),undefined);
+});
+test("files in the folder of another tool don't start a check",async t=>{
+  const root=await makeRoot(t);
+  await put(root,"default.project.json","{}");
+  assert.equal(await edit(root,".streetsmith/setup.luau",BUSY),undefined);
+  await assert.rejects(fs.stat(path.join(root,".rocore")));
+});

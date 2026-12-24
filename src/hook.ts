@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { DamagedCheckpoint, guard, key, remember } from "./guard.js";
 import { isInside, readFileNoFollow, readJson, writeJsonAtomic } from "./util/fsSafe.js";
 import { folder, hash, pruneSessions, sessionFile } from "./util/workspace.js";
+import { UNDO, undone } from "./util/undone.js";
 import { rule } from "./rules.js";
 import { countAfter, countBefore, type Count } from "./work.js";
 import { enabled } from "./rehearse.js";
@@ -16,7 +17,7 @@ import { scriptFile } from "./scan/index.js";
 import { newest } from "./updates/manager.js";
 import type { Finding } from "./types.js";
 
-interface Event { hook_event_name?: string; session_id?: string; tool_name?: string; stop_hook_active?: boolean; tool_input?: { file_path?: string } }
+interface Event { hook_event_name?: string; session_id?: string; tool_name?: string; stop_hook_active?: boolean; tool_input?: { file_path?: string }; tool_response?: unknown }
 interface Watch {
   session: string;
   /** Findings already reported and still there. */
@@ -48,22 +49,28 @@ async function load(root: string, id: string): Promise<Watch|null> {
 const save = async (root: string, id: string, w: Watch) => writeJsonAtomic(path.join(await folder(root,"guard"),sessionFile("watch",id)),w,false);
 const fresh = (session: string): Watch => ({session,told:[],high:0,asked:false});
 
+/** Files at the top of a folder that only a Roblox project has. */
+const marked = async (root: string) => (await fs.readdir(root).catch(()=>[] as string[]))
+  .some(n=>/^(?:\.rocore|\.playermind|\.rocoreignore|wally\.toml|rokit\.toml|aftman\.toml|foreman\.toml)$|\.project\.json$|\.rbx[ml]x?$/i.test(n));
 /** Lua is used outside Roblox too. Leave those projects alone. */
 async function roblox(root: string, name: string) {
-  if (!/\.lua$/i.test(name)) return true;
-  const names = await fs.readdir(root).catch(()=>[] as string[]);
-  if (names.some(n=>/^(?:\.rocore|\.playermind|\.rocoreignore|wally\.toml|rokit\.toml|aftman\.toml|foreman\.toml)$|\.project\.json$|\.rbx[ml]x?$/i.test(n))) return true;
+  if (!/\.lua$/i.test(name) || await marked(root)) return true;
   const text = await readFileNoFollow(path.join(root,name),1_000_000).then(b=>b.toString("utf8"),()=>"");
   return /\bgame\s*:\s*GetService\s*\(|\bscript\.Parent\b|\bInstance\.new\s*\(/.test(text);
 }
+/** What an edit changed, or what an undo put back, as far as it can matter. */
+async function subjects(e: Event, root: string) {
+  const files = ["Edit","Write","MultiEdit"].includes(e.tool_name??"") ? [e.tool_input?.file_path] : undone(e,root);
+  return (await Promise.all(files.map(f=>subject(f,root)))).filter(n=>n!==undefined);
+}
 /** The project path of a file whose change can matter, or undefined. */
-async function subject(e: Event, root: string) {
-  const file = e.tool_input?.file_path;
-  if (!["Edit","Write","MultiEdit"].includes(e.tool_name??"") || typeof file!=="string" || !file || file.length>4096 || file.includes("\0")) return;
+async function subject(file: unknown, root: string) {
+  if (typeof file!=="string" || !file || file.length>4096 || file.includes("\0")) return;
   const full = path.resolve(root,file);
   if (!isInside(root,full)) return;
   const name = path.relative(root,full).split(path.sep).join("/");
-  if (/^(?:\.rocore|\.git|node_modules)\//.test(name)) return;
+  // Folders with a dot belong to tools, such as the map data in .streetsmith.
+  if (/(?:^|\/)(?:\.[^/]*|node_modules)\//.test(name)) return;
   if (!scriptFile(name) && !/(?:\.rbx[ml]x|\.project\.json|^\.rocoreignore)$/i.test(name)) return;
   return await roblox(root,name) ? name : undefined;
 }
@@ -87,7 +94,9 @@ const lost = (was: number) => `The work of this edit could not be counted, becau
  */
 export async function beforeEdit(event: unknown, root: string, signal?: AbortSignal, entry?: string) {
   const e = event as Event;
-  if (!root || e?.hook_event_name!=="PreToolUse" || !await subject(e,root)) return;
+  if (!root || e?.hook_event_name!=="PreToolUse") return;
+  // Before an undo nobody knows yet which files it will touch.
+  if (!(UNDO.test(e.tool_name??"") ? await marked(root) : (await subjects(e,root)).length)) return;
   const session = sessionOf(e);
   if ((await load(root,session))?.session===session) {
     // This is the last moment at which the game still is what the edit before this one made of it.
@@ -111,10 +120,10 @@ export async function afterEdit(event: unknown, root: string, signal?: AbortSign
     await save(root,session,{...(watch ?? fresh("")),studio:true});
     return;
   }
-  const name = await subject(e,root);
-  if (!name) return;
+  const names = await subjects(e,root);
+  if (!names.length) return;
   if (watch?.session!==session) {
-    await remember(root,session,name,signal);
+    await remember(root,session,names,signal);
     watch = {...fresh(session),...(watch?.studio ? {studio:true} : {})};
   }
   const d = (await guard(root,{source:"folder",session},signal)).data as {added:Finding[];high:number;partial:boolean;changedScope:boolean;reference:string|null};
@@ -127,7 +136,7 @@ export async function afterEdit(event: unknown, root: string, signal?: AbortSign
   // The counts come from running the game. When that fails, the check of the code still stands.
   const was = watch.load ?? 0;
   const apart = !!entry && enabled(), o = apart ? await owed(root,OWN,session) : {files:[],open:false};
-  const files = [...new Set([...o.files,name])];
+  const files = [...new Set([...o.files,...names])];
   const waiting = apart && !await request(entry,root,OWN,OTHER,"after",session).catch(()=>true) && !await settled(root,OWN,OTHER,session,GLANCE);
   const work: Count = waiting ? {high:was,...(watch.unmeasured ? {failed:true as const} : {})} : await countAfter(root,session,files,was,signal).catch(()=>({high:was,failed:true as const}));
   if (apart) await owe(root,OWN,session,{files:waiting ? files : [],open:waiting,...(o.told || waiting ? {told:true} : {})});
